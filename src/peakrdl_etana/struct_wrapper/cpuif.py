@@ -29,6 +29,7 @@ _CPUIF_MAP: dict[str, tuple[str, str, str]] = {
     "axi4-lite-flat": ("axi4lite", "AXI4Lite_Cpuif", "AXI4Lite_Cpuif_flattened"),
     "avalon-mm-flat": ("avalon", "Avalon_Cpuif", "Avalon_Cpuif_flattened"),
     "obi-flat": ("obi", "OBI_Cpuif", "OBI_Cpuif_flattened"),
+    "wishbone-flat": ("wishbone", "Wishbone_Cpuif", "Wishbone_Cpuif_flattened"),
 }
 
 

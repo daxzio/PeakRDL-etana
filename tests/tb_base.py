@@ -1,17 +1,5 @@
-import cocotb
-
 from interfaces.clkreset import Clk
 from interfaces.clkreset import Reset
-from interfaces.cocotbext_axi_xezim import apply_handshake_patch
-
-apply_handshake_patch()
-
-
-def _axi_reset_name(resetname: str) -> str | None:
-    """cocotbext-axi polls ``rst`` at time 0; xezim can expose Z before drives apply."""
-    if cocotb.SIM_NAME.lower().startswith("xezim"):
-        return None
-    return resetname
 
 
 class testbench:
@@ -66,7 +54,7 @@ class testbench:
                 dut,
                 "s_axil",
                 "clk",
-                _axi_reset_name(resetname),
+                resetname,
                 reset_active_level=reset_sense != 0,
                 axil_interface=True,
             )
@@ -77,7 +65,7 @@ class testbench:
                 dut,
                 "s_axil",
                 "clk",
-                _axi_reset_name(resetname),
+                resetname,
                 reset_active_level=reset_sense != 0,
             )
         elif hasattr(dut, "s_obi") and not hasattr(dut, "s_obi_req"):
