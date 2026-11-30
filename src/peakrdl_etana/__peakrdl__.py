@@ -252,6 +252,24 @@ class Exporter(ExporterSubcommandPlugin):
             help="""Input port that, at 1, drives every generated CDC reset from the block reset, for scan test.""",
         )
 
+        arg_group.add_argument(
+            "--struct-wrapper",
+            action="store_true",
+            default=False,
+            help="""Also emit a peakrdl-regblock compatible wrapper module (struct hwif and
+            matching CPU bus) around the flat etana core. The flat module is named
+            <module>_flat.sv; the drop-in top is <module>.sv plus <module>_pkg.sv.""",
+        )
+
+        arg_group.add_argument(
+            "--struct-wrapper-cpuif",
+            choices=["intf", "flat"],
+            default="intf",
+            help="""When --struct-wrapper is set, use a SystemVerilog interface CPU port (intf,
+            matching peakrdl-regblock) or the same flat bus signals as the etana core (flat).
+            [intf]""",
+        )
+
     def do_export(self, top_node: "AddrmapNode", options: "argparse.Namespace") -> None:
         cpuifs = self.get_cpuifs()
 
@@ -325,4 +343,7 @@ class Exporter(ExporterSubcommandPlugin):
             err_if_bad_rw=options.err_if_bad_rw,
             sync_cell=options.sync_cell,
             test_mode=options.test_mode,
+            struct_wrapper=options.struct_wrapper,
+            struct_wrapper_cpuif=options.struct_wrapper_cpuif,
+            etana_cpuif_key=options.cpuif,
         )

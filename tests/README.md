@@ -1,6 +1,6 @@
 # tests/test_simple
 
-Cocotb tests for a small register block. Etana is the default target. `REGBLOCK=1` builds the PeakRDL-regblock reference instead.
+Cocotb tests for a small register block. Etana is the default target. `REGBLOCK=1` builds the PeakRDL-regblock reference instead. `STRUCT=1` runs the etana flat core through the regblock-style struct top and `regblock_wrapper` flattening flow (see `make struct` in [tests.mak](tests.mak)).
 
 ## Workflow
 

@@ -7,7 +7,7 @@ mypy
 black
 pyflakes
 ruff
-cocotb_bus
+cocotb_bus>=0.3.0
 cocotbext-apb
 cocotbext-ahb
 cocotbext-wishbone

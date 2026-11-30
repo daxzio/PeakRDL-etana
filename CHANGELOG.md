@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **STRUCT=1 cocotb flow**: etana flat core, regblock struct top, and
+  ``regblock_wrapper`` flattening (``make struct`` + Verilator/xezim), mirroring
+  ``REGBLOCK=1`` but using PeakRDL-etana RTL throughout.
+- **`--struct-wrapper`**: Optional regblock-compatible top module and package
+  wrapping the flat etana core (`<module>_flat.sv`). Requires
+  ``peakrdl-regblock`` (``pip install peakrdl-etana[struct-wrapper]``). Use
+  ``--struct-wrapper-cpuif intf`` (default) or ``flat``.
 - **CDC registers (``cdc_clk``)**: Cross-domain storage with the toggle handshake
   written into the generated module. UDPs ``cdc_clk``, ``cdc_fast_mode_en``,
   and ``cdc_nstages`` on the destination clock; write/read

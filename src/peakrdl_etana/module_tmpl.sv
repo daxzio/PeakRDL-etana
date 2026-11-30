@@ -3,7 +3,7 @@
 
 `timescale 1ns / 1ps
 
-module {{ds.module_name}}
+module {{ds.core_module_name}}
     {%- if cpuif.parameters %} #(
         {{",\n        ".join(cpuif.parameters)}}
     ) {%- endif %} (

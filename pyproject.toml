@@ -43,6 +43,12 @@ classifiers = [
 cli = [
     "peakrdl-cli >= 1.2.3",
 ]
+struct-wrapper = [
+    "peakrdl-regblock >= 1.1",
+]
+test = [
+    "peakrdl-regblock >= 1.1",
+]
 
 
 [project.urls]

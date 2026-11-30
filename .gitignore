@@ -30,6 +30,7 @@ top_edit.sv
 etana-rtl/
 synth-rtl/
 hybrid-rtl/
+struct-rtl/
 regblock-rtl/
 regblock-vhdl-rtl/
 cursor_work/

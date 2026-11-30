@@ -25,6 +25,11 @@ assign my_signal = hwif_in_my_reg_my_field;
 assign hwif_out_my_reg_my_field_ready = processing_complete;
 ```
 
+Optional **struct wrapper** output (`--struct-wrapper`) adds a peakrdl-regblock-compatible top module
+(`<module>.sv` + `<module>_pkg.sv`) that wraps the unchanged flat core (`<module>_flat.sv`). Use
+`--struct-wrapper-cpuif intf` for SystemVerilog interface CPU ports (user-supplied `hdl-src`
+definitions, as with regblock), or `flat` to keep flattened bus signals on the wrapper.
+
 This approach eliminates the need for complex struct hierarchies and provides:
 - **Direct signal access** - No struct dereferencing required
 - **Tool compatibility** - Works with all synthesis and simulation tools
