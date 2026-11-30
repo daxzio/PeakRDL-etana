@@ -51,6 +51,7 @@ class AxiWrapper:
         reset_name=None,
         seednum=None,
         reset_active_level=True,
+        axil_interface=False,
     ):
         self.log = logging.getLogger("cocotb.AxiWrapper")
         self.enable_logging()
@@ -60,7 +61,10 @@ class AxiWrapper:
 
         if self.is_axi_lite:
             # Use AXI4-Lite bus and master
-            self.bus = AxiLiteBus.from_prefix(dut, axi_prefix)
+            if axil_interface:
+                self.bus = AxiLiteBus.from_entity(getattr(dut, axi_prefix))
+            else:
+                self.bus = AxiLiteBus.from_prefix(dut, axi_prefix)
             if reset_name is None:
                 self.axi_master = AxiLiteMaster(self.bus, getattr(dut, clk_name))
             else:

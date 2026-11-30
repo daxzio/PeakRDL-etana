@@ -22,6 +22,13 @@ REGBLOCK=0
 export REGBLOCK
 STRUCT=0
 export STRUCT
+# xezim can cocotb the struct top (e.g. apb4_intf) without regblock_wrapper.
+STRUCT_INTF_CPUIFS=apb3 apb4 axi4-lite avalon-mm obi wishbone
+INTF_HDL?=../../hdl-src
+PEAKRDL_REGBLOCK_HDL_SRC?=$(shell python -c "import os; import peakrdl_regblock; print(os.path.join(os.path.dirname(peakrdl_regblock.__file__), 'hdl-src'))" 2>/dev/null)
+define _intf_rtl_path
+$(firstword $(wildcard $(INTF_HDL)/$(1) $(PEAKRDL_REGBLOCK_HDL_SRC)/$(1)))
+endef
 GHDL=0
 NVC=0
 # Three xezim modes. REGBLOCK=1 without SIM=xezim still forces Verilator.
@@ -74,6 +81,9 @@ endif
 ifeq ($(STRUCT),1)
     ifneq ($(SIM),xezim)
 	override SIM=verilator
+    else
+    # xezim runs cocotb on the struct module; Verilator keeps regblock_wrapper.
+    STRUCT_DIRECT_TOP=1
     endif
     TOPLEVEL=regblock_wrapper
     ifeq ($(SIM),verilator)
@@ -88,6 +98,30 @@ ifeq ($(STRUCT),1)
     endif
     VERILOG_SOURCES= \
         ./struct-rtl/*.sv
+    ifeq ($(STRUCT_DIRECT_TOP),1)
+    ifeq ($(SIM),xezim)
+    ifneq ($(filter $(CPUIF),$(STRUCT_INTF_CPUIFS)),)
+	TOPLEVEL=regblock
+	VERILOG_SOURCES= \
+	    ./struct-rtl/regblock_pkg.sv \
+	    ./struct-rtl/regblock_flat.sv \
+	    ./struct-rtl/regblock.sv
+	ifeq ($(CPUIF),apb3)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,apb3_intf.sv)
+	else ifeq ($(CPUIF),apb4)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,apb4_intf.sv)
+	else ifeq ($(CPUIF),axi4-lite)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,axi4lite_intf.sv)
+	else ifeq ($(CPUIF),avalon-mm)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,avalon_mm_intf.sv)
+	else ifeq ($(CPUIF),obi)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,obi_intf.sv)
+	else ifeq ($(CPUIF),wishbone)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,wishbone_intf.sv)
+	endif
+    endif
+    endif
+    endif
 	HDL_DIR=struct-rtl
 	SYNTH_SOURCE_TARGET=struct
 endif

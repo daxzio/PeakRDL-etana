@@ -209,9 +209,6 @@ for dir in test_*/; do
         if [ -n "$SIM" ]; then
             make_vars="$make_vars SIM=$SIM"
         fi
-        if [ "$SIM" = "xezim" ] && command -v xezim >/dev/null 2>&1; then
-            make_vars="$make_vars XEZIM_BIN=$(command -v xezim)"
-        fi
         if [ "$REGBLOCK" -eq 1 ]; then
             make_vars="$make_vars REGBLOCK=$REGBLOCK"
         fi

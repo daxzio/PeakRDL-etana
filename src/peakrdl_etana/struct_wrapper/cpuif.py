@@ -74,7 +74,12 @@ def _port_signal_name(port_decl: str) -> str:
     tokens = decl.split()
     if not tokens:
         return decl
-    return tokens[-1]
+    name = tokens[-1]
+    # Allow ``input wire [3:0]sig`` without a space before the identifier.
+    match = re.match(r"\[[^\]]+\](\w+)$", name)
+    if match:
+        return match.group(1)
+    return name
 
 
 def resolve_regblock_cpuif(exp: RegblockExporter, etana_cpuif_key: str):
@@ -120,12 +125,6 @@ def build_cpuif_bridge(
     shim = _RegblockCpuifShim(exp)
     regblock_cpuif = regblock_cpuif_cls(shim)
 
-    flat_entry = _CPUIF_MAP.get(etana_cpuif_key)
-    assert flat_entry is not None
-    flat_mod = import_module(f"peakrdl_regblock.cpuif.{flat_entry[0]}")
-    flat_cls = getattr(flat_mod, flat_entry[2])
-    flat = flat_cls(shim)
-
     port_decl = regblock_cpuif.port_declaration.strip()
     match = re.fullmatch(r"(\w+)\.\w+\s+(\w+)", port_decl)
     if not match:
@@ -133,12 +132,12 @@ def build_cpuif_bridge(
     port_name = match.group(2)
 
     assigns: list[str] = []
-    for line in flat.port_declaration.splitlines():
+    prefix = port_name + "_"
+    for line in etana_cpuif.port_declaration.splitlines():
         decl = line.strip().rstrip(",")
         if not decl:
             continue
         sig_name = _port_signal_name(decl)
-        prefix = port_name + "_"
         if not sig_name.startswith(prefix):
             raise ValueError(f"Flattened port {sig_name} does not start with {prefix}")
         member = regblock_cpuif.signal(sig_name[len(prefix) :])
