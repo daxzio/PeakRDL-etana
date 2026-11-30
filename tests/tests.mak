@@ -23,7 +23,7 @@ export REGBLOCK
 STRUCT=0
 export STRUCT
 # xezim can cocotb the struct top (e.g. apb4_intf) without regblock_wrapper.
-STRUCT_INTF_CPUIFS=apb3 apb4 axi4-lite avalon-mm obi wishbone
+STRUCT_INTF_CPUIFS=apb3 apb4 ahblite ahb axi4-lite avalon-mm obi wishbone
 INTF_HDL?=../../hdl-src
 PEAKRDL_REGBLOCK_HDL_SRC?=$(shell python -c "import os; import peakrdl_regblock; print(os.path.join(os.path.dirname(peakrdl_regblock.__file__), 'hdl-src'))" 2>/dev/null)
 define _intf_rtl_path
@@ -118,6 +118,10 @@ ifeq ($(STRUCT),1)
 	    VERILOG_SOURCES += $(call _intf_rtl_path,obi_intf.sv)
 	else ifeq ($(CPUIF),wishbone)
 	    VERILOG_SOURCES += $(call _intf_rtl_path,wishbone_intf.sv)
+	else ifeq ($(CPUIF),ahblite)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,ahblite_intf.sv)
+	else ifeq ($(CPUIF),ahb)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,ahblite_intf.sv)
 	endif
     endif
     endif
@@ -301,11 +305,17 @@ STRUCT_WRAP_CPUIF=obi
 else ifeq ($(CPUIF),wishbone)
 STRUCT_CORE_CPUIF=wishbone-flat
 STRUCT_WRAP_CPUIF=wishbone
+else ifeq ($(CPUIF),ahblite)
+STRUCT_CORE_CPUIF=ahblite-flat
+STRUCT_WRAP_CPUIF=ahblite
+else ifeq ($(CPUIF),ahb)
+STRUCT_CORE_CPUIF=ahb-flat
+STRUCT_WRAP_CPUIF=ahb
 else
 STRUCT_CORE_CPUIF=$(CPUIF)
 STRUCT_WRAP_CPUIF=$(CPUIF)
 endif
-ifneq ($(filter $(CPUIF),apb3 apb4 axi4-lite avalon-mm obi wishbone),)
+ifneq ($(filter $(CPUIF),apb3 apb4 ahblite ahb axi4-lite avalon-mm obi wishbone),)
 STRUCT_WRAPPER_CPUIF=intf
 else
 STRUCT_WRAPPER_CPUIF=flat

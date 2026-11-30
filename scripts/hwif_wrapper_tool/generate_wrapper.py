@@ -64,6 +64,22 @@ def build_cpuif_map() -> dict:
     register_interface("obi", "OBI_Cpuif_flattened", "obi-flat")
     register_interface("wishbone", "Wishbone_Cpuif", "wishbone")
     register_interface("wishbone", "Wishbone_Cpuif_flattened", "wishbone-flat")
+
+    # AHB lives in PeakRDL-etana (upstream regblock no longer ships these Cpuif types).
+    from peakrdl_etana.cpuif.ahb import (  # noqa: WPS433
+        AHBPipeline_Cpuif,
+        AHBPipeline_Cpuif_flattened,
+    )
+    from peakrdl_etana.cpuif.ahblite import (  # noqa: WPS433
+        AHB_Cpuif,
+        AHB_Cpuif_flattened,
+    )
+
+    cpuif_map.setdefault("ahblite", AHB_Cpuif)
+    cpuif_map.setdefault("ahblite-flat", AHB_Cpuif_flattened)
+    cpuif_map.setdefault("ahb", AHBPipeline_Cpuif)
+    cpuif_map.setdefault("ahb-flat", AHBPipeline_Cpuif_flattened)
+
     return cpuif_map
 
 

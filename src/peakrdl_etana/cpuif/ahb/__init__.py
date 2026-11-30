@@ -1,8 +1,20 @@
 from ..base import CpuifBase
 
 
-class AHB_Cpuif_flattened(CpuifBase):
+class AHBPipeline_Cpuif(CpuifBase):
     template_path = "ahb_tmpl.sv"
+    is_interface = True
+
+    @property
+    def port_declaration(self) -> str:
+        return "ahb_intf.slave s_ahb"
+
+    def signal(self, name: str) -> str:
+        return "s_ahb." + name.upper()
+
+
+class AHBPipeline_Cpuif_flattened(AHBPipeline_Cpuif):
+    is_interface = False
 
     @property
     def port_declaration(self) -> str:
@@ -21,3 +33,7 @@ class AHB_Cpuif_flattened(CpuifBase):
 
     def signal(self, name: str) -> str:
         return "s_ahb_" + name
+
+
+class AHB_Cpuif_flattened(AHBPipeline_Cpuif_flattened):
+    """CLI name ``ahb-flat`` (pipelined AHB template)."""

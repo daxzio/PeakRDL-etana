@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.13"]
-        cpuif: ["passthrough", "apb4-flat", "apb3-flat", "axi4-lite-flat", "avalon-mm-flat", "obi-flat", "wishbone-flat", "apb4", "apb3", "axi4-lite", "avalon-mm", "obi", "wishbone"]
+        cpuif: ["passthrough", "apb4-flat", "apb3-flat", "ahblite-flat", "ahb-flat", "axi4-lite-flat", "avalon-mm-flat", "obi-flat", "wishbone-flat", "apb4", "apb3", "ahblite", "ahb", "axi4-lite", "avalon-mm", "obi", "wishbone"]
     runs-on: ubuntu-26.04
 
     steps:

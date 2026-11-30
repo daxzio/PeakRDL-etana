@@ -41,16 +41,27 @@ def _port_signal_name(port_decl: str) -> str:
 
 
 def _find_intf_sv(intf_type: str) -> str:
+    import peakrdl_etana
     import peakrdl_regblock
 
-    cursor = os.path.dirname(peakrdl_regblock.__file__)
-    for _ in range(4):
-        path = os.path.join(cursor, "hdl-src", f"{intf_type}.sv")
-        if os.path.isfile(path):
-            return path
-        cursor = os.path.dirname(cursor)
+    filenames = [f"{intf_type}.sv"]
+    if intf_type == "ahb_intf":
+        filenames.append("ahblite_intf.sv")
+
+    roots = [
+        os.path.dirname(peakrdl_regblock.__file__),
+        os.path.dirname(peakrdl_etana.__file__),
+    ]
+    for root in roots:
+        cursor = root
+        for _ in range(4):
+            for name in filenames:
+                path = os.path.join(cursor, "hdl-src", name)
+                if os.path.isfile(path):
+                    return path
+            cursor = os.path.dirname(cursor)
     raise FileNotFoundError(
-        f"Could not find hdl-src/{intf_type}.sv next to peakrdl-regblock"
+        f"Could not find hdl-src/{intf_type}.sv (or ahblite_intf.sv for AHB)"
     )
 
 

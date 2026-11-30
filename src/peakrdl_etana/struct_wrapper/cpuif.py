@@ -32,6 +32,20 @@ _CPUIF_MAP: dict[str, tuple[str, str, str]] = {
     "wishbone-flat": ("wishbone", "Wishbone_Cpuif", "Wishbone_Cpuif_flattened"),
 }
 
+# Etana ships AHB SystemVerilog intf + Cpuif (not in upstream peakrdl-regblock).
+_ETANA_CPUIF_MAP: dict[str, tuple[str, str, str]] = {
+    "ahblite-flat": (
+        "peakrdl_etana.cpuif.ahblite",
+        "AHBLite_Cpuif",
+        "AHBLite_Cpuif_flattened",
+    ),
+    "ahb-flat": (
+        "peakrdl_etana.cpuif.ahb",
+        "AHBPipeline_Cpuif",
+        "AHBPipeline_Cpuif_flattened",
+    ),
+}
+
 
 class _RegblockCpuifShim:
     """CpuifBase expects exp.ds, data_width, and addr_width."""
@@ -84,11 +98,14 @@ def _port_signal_name(port_decl: str) -> str:
 
 
 def resolve_regblock_cpuif(exp: RegblockExporter, etana_cpuif_key: str):
-    entry = _CPUIF_MAP.get(etana_cpuif_key)
+    entry = _CPUIF_MAP.get(etana_cpuif_key) or _ETANA_CPUIF_MAP.get(etana_cpuif_key)
     if entry is None:
         return None
     module_name, class_name, _ = entry
-    module = import_module(f"peakrdl_regblock.cpuif.{module_name}")
+    if module_name.startswith("peakrdl_"):
+        module = import_module(module_name)
+    else:
+        module = import_module(f"peakrdl_regblock.cpuif.{module_name}")
     return getattr(module, class_name)
 
 

@@ -109,10 +109,9 @@ class Exporter(ExporterSubcommandPlugin):
     def add_exporter_arguments(self, arg_group: "argparse._ActionsContainer") -> None:
         cpuifs = self.get_cpuifs()
 
-        _selectable_cpuifs = [k for k in cpuifs if k != "ahblite-flat"]
         arg_group.add_argument(
             "--cpuif",
-            choices=_selectable_cpuifs,
+            choices=list(cpuifs.keys()),
             default="apb4-flat",
             help="Select the CPU interface protocol to use (flattened signals only) [apb4-flat]",
         )

@@ -58,7 +58,7 @@ done
 
 # Interface CPUIFs are regblock-only. The wrapper flattens apb4_intf / axi4lite_intf
 # onto the cocotb top. REGBLOCK=0 keeps the etana run and does not accept these.
-INTERFACE_CPUIFS="apb3 apb4 axi4-lite avalon-mm obi wishbone"
+INTERFACE_CPUIFS="apb3 apb4 ahblite ahb axi4-lite avalon-mm obi wishbone"
 case " ${INTERFACE_CPUIFS} " in
     *" ${CPUIF} "*)
         if [ "$REGBLOCK" -ne 1 ] && [ "$STRUCT" -ne 1 ]; then
