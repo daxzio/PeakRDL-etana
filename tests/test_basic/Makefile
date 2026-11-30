@@ -15,3 +15,9 @@ sim-struct-verilator:
 
 sim-struct-xezim-direct:
 	$(MAKE) clean struct sim STRUCT=1 CPUIF=apb4 SIM=xezim
+
+sim-struct-xezim-ahblite:
+	$(MAKE) clean struct sim STRUCT=1 CPUIF=ahblite SIM=xezim
+
+sim-struct-xezim-ahb:
+	$(MAKE) clean struct sim STRUCT=1 CPUIF=ahb SIM=xezim

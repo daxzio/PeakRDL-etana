@@ -32,3 +32,13 @@ def test_struct_top_apb4_intf_xezim_without_wrapper() -> None:
 @pytest.mark.skipif(shutil.which("verilator") is None, reason="verilator not on PATH")
 def test_struct_apb4_uses_wrapper_on_verilator() -> None:
     _make("STRUCT=1 CPUIF=apb4 SIM=verilator COCOTB_REV=2.0.0")
+
+
+@pytest.mark.skipif(shutil.which("xezim") is None, reason="xezim not on PATH")
+def test_struct_top_ahblite_intf_xezim_without_wrapper() -> None:
+    _make("STRUCT=1 CPUIF=ahblite SIM=xezim COCOTB_REV=2.0.0")
+
+
+@pytest.mark.skipif(shutil.which("xezim") is None, reason="xezim not on PATH")
+def test_struct_top_ahb_intf_xezim_without_wrapper() -> None:
+    _make("STRUCT=1 CPUIF=ahb SIM=xezim COCOTB_REV=2.0.0")

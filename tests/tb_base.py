@@ -31,6 +31,19 @@ class testbench:
             self.apb_bus = ApbBus.from_prefix(dut, "s_apb")
             self.intf = ApbMaster(self.apb_bus, getattr(dut, "clk"))
         #             self.intf.intra_delay = 1
+        elif hasattr(dut, "s_ahb") and not hasattr(dut, "s_ahb_hsel"):
+            from cocotbext.ahb import AHBBus
+
+            from interfaces.ahb_wrapper import AHBMasterDX
+
+            # Struct top with ``ahb_intf.slave`` (no flattening wrapper).
+            self.ahb_bus = AHBBus.from_entity(dut.s_ahb)
+            self.intf = AHBMasterDX(
+                self.ahb_bus,
+                getattr(dut, "clk"),
+                getattr(dut, resetname),
+                reset_sense=reset_sense,
+            )
         elif hasattr(dut, "s_ahb_hsel"):
             from cocotbext.ahb import AHBBus
 
