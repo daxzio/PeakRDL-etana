@@ -23,6 +23,7 @@ regblock-apbx/
 results.xml
 sim_build/
 sim_build*/
+regblock_wrapper
 *.vcd
 synth_yosys.v
 cocotbext
