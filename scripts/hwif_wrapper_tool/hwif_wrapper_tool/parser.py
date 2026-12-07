@@ -11,7 +11,12 @@ class HwifSignal:
     """Represents a single hwif signal"""
 
     def __init__(
-        self, struct_path: str, width: int, lsb: int, array_dims: List[Tuple[int, int]]
+        self,
+        struct_path: str,
+        width: int,
+        lsb: int,
+        array_dims: List[Tuple[int, int]],
+        flat_arrays_forward: bool = False,
     ):
         self.struct_path = struct_path
         self.width = width
@@ -19,6 +24,10 @@ class HwifSignal:
         self.array_dims = (
             array_dims  # List of (msb, lsb) tuples for each array dimension
         )
+        # Etana's flat core declares unpacked dimensions in RDL path order
+        # (outermost first). PeakRDL-regblock's flat core reverses them, so the
+        # wrapper must match whichever core it wraps.
+        self.flat_arrays_forward = flat_arrays_forward
 
         # Determine direction from struct_path
         if struct_path.startswith("hwif_in."):
@@ -50,6 +59,21 @@ class HwifSignal:
 
         return name
 
+    def _path_segments(self) -> List[str]:
+        """Return the dotted hwif path elements, without array or vector ranges.
+
+        ``hwif_out.fast_cfg.cfg.value[31:0]`` becomes ``["fast_cfg", "cfg"]``.
+        """
+        rel = self.struct_path.replace(f"{self.prefix}.", "", 1)
+        # Drop a trailing vector range and any array dimensions.
+        rel = re.sub(r"\[\d+(?::\d+)?\]$", "", rel)
+        rel = re.sub(r"\[[^\]]*\]", "", rel)
+        segments = [seg for seg in rel.split(".") if seg]
+        # ``.value``/``.next`` are struct members, not RDL path elements.
+        if segments and segments[-1] in ("value", "next"):
+            segments = segments[:-1]
+        return segments
+
     def _generate_port_name(self) -> str:
         """Generate port name with suffix removal ONLY if struct path ends with .next or .value
         Converts to lowercase to match etana's naming convention
@@ -71,10 +95,12 @@ class HwifSignal:
             if name.endswith("_value"):
                 name = name[:-6]
 
-        # Remove redundant names (e.g., x_x becomes x)
-        parts = name.split("_")
-        if len(parts) >= 2 and parts[-1] == parts[-2]:
-            name = "_".join(parts[:-1])
+        # Match etana's IndexedPath rule: when a register and its field share a
+        # name the field segment is redundant, so ``x.x`` becomes ``x`` while
+        # ``fast_cfg.cfg`` keeps both segments.
+        segments = self._path_segments()
+        if len(segments) >= 2 and segments[-1] == segments[-2]:
+            name = name.removesuffix(f"_{segments[-1]}")
 
         # Convert to lowercase to match etana's naming convention
         return name.lower()
@@ -85,10 +111,14 @@ class HwifSignal:
         Format: <direction> logic [packed] <name> [unpacked...]
         Example: output logic [31:0] signal_name [7:0]
         """
-        # Build unpacked dimensions (arrays) - in REVERSE order
-        # These go AFTER the signal name
+        # Build unpacked dimensions (arrays) in the order the wrapped core uses.
+        # Etana declares them in RDL path order (outermost first); regblock
+        # declares them reversed. These go AFTER the signal name.
         unpacked_dims = ""
-        for first, last in reversed(self.array_dims):
+        dims = self.array_dims
+        if not self.flat_arrays_forward:
+            dims = list(reversed(dims))
+        for first, last in dims:
             size = abs(first - last) + 1
             unpacked_dims += f" [{size-1}:0]"
 
@@ -102,9 +132,14 @@ class HwifSignal:
         return f"{self.direction} logic {packed_dim}{self.prefix}_{self.port_name}{unpacked_dims}"
 
 
-def parse_hwif_report(report_path: str) -> Tuple[List[HwifSignal], List[HwifSignal]]:
+def parse_hwif_report(
+    report_path: str, flat_arrays_forward: bool = False
+) -> Tuple[List[HwifSignal], List[HwifSignal]]:
     """
     Parse an hwif report file and return input and output signals
+
+    ``flat_arrays_forward`` selects the unpacked-dimension order of the core
+    being wrapped: True for etana's flat core, False for PeakRDL-regblock's.
 
     Returns:
         (input_signals, output_signals)
@@ -118,7 +153,7 @@ def parse_hwif_report(report_path: str) -> Tuple[List[HwifSignal], List[HwifSign
             if not line:
                 continue
 
-            signal = parse_signal_line(line)
+            signal = parse_signal_line(line, flat_arrays_forward)
 
             if signal.direction == "input":
                 input_signals.append(signal)
@@ -144,7 +179,7 @@ def dedupe_hwif_signals(signals: List[HwifSignal]) -> List[HwifSignal]:
     return unique
 
 
-def parse_signal_line(line: str) -> HwifSignal:
+def parse_signal_line(line: str, flat_arrays_forward: bool = False) -> HwifSignal:
     """
     Parse a single line from hwif report
 
@@ -186,4 +221,4 @@ def parse_signal_line(line: str) -> HwifSignal:
         lsb_idx = int(match.group(2))
         array_dims.append((msb, lsb_idx))
 
-    return HwifSignal(path, width, lsb, array_dims)
+    return HwifSignal(path, width, lsb, array_dims, flat_arrays_forward)

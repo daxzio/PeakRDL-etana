@@ -106,11 +106,14 @@ def _emit_wrapper(
     module_content: str,
     report_path: str,
     cpuif,
+    flat_arrays_forward: bool = True,
 ) -> None:
     os.makedirs(output_dir, exist_ok=True)
 
     if os.path.isfile(report_path):
-        input_signals, output_signals = parse_hwif_report(report_path)
+        input_signals, output_signals = parse_hwif_report(
+            report_path, flat_arrays_forward=flat_arrays_forward
+        )
         input_signals = dedupe_hwif_signals(input_signals)
         output_signals = dedupe_hwif_signals(output_signals)
     else:
@@ -271,6 +274,7 @@ def main() -> None:
                 module_content,
                 report_path,
                 cpuif,
+                flat_arrays_forward=args.exporter != "regblock",
             )
             print("\n✅ Wrapper generation complete (existing struct module)!")
             return

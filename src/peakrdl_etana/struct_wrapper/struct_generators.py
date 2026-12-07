@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     class _DsLike(Protocol):
         cpuif_data_width: int
         in_hier_signal_paths: set[str]
+        cdc_clock_signals: dict[str, SignalNode]
 
     class _HwifLike(Protocol):
         top_node: AddrmapNode
@@ -403,6 +404,9 @@ class InputStructGenerator_Hier(HWIFStructGenerator):
     def enter_Signal(self, node: SignalNode) -> None:
         # only emit the signal if design scanner detected it is actually being used
         path = node.get_path()
+        # A domain clock is a module port named after the signal, not a hwif input.
+        if path in self.hwif.ds.cdc_clock_signals:
+            return
         if path in self.hwif.ds.in_hier_signal_paths:
             self.add_member(kwf(node.inst_name), node.width)
 

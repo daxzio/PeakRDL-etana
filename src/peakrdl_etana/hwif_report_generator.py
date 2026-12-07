@@ -129,6 +129,9 @@ class SignalCollector(RDLListener):
 
         # Only include signals that are used in the design
         path = node.get_path()
+        # A domain clock is a module port named after the signal, not a hwif input.
+        if path in self.ds.cdc_clock_signals:
+            return
         if path not in self.ds.in_hier_signal_paths:
             return
 

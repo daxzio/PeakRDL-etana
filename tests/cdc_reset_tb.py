@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, RisingEdge, Timer
 
-from cdc_tb import CdcTB, DstAccCount
+from cdc_tb import CdcTB, DstAccCount, core_sig
 from tb_base import testbench
 
 
@@ -176,8 +176,8 @@ async def run_access_in_flight(dut, reset_sense, resetname):
         (FAST, FAST_CFG, FAST_STS, "hwif_out_fast_cfg_cfg", 0x364),
     ):
         p = pre[clk_name]
-        req_tgl = getattr(dut, f"{p}_req_tgl")
-        ack_tgl = getattr(dut, f"{p}_ack_tgl")
+        req_tgl = core_sig(dut, f"{p}_req_tgl")
+        ack_tgl = core_sig(dut, f"{p}_ack_tgl")
         for in_flight_write in (False, True):
             # An odd number of completed accesses leaves both toggles at 1.
             if int(req_tgl.value) == 0:

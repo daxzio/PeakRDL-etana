@@ -105,7 +105,9 @@ def generate_wrapper(
             print("No hwif report generated - design may not have hwif structs")
             return
 
-        input_signals, output_signals = parse_hwif_report(report_path)
+        input_signals, output_signals = parse_hwif_report(
+            report_path, flat_arrays_forward=True
+        )
         input_signals = dedupe_hwif_signals(input_signals)
         output_signals = dedupe_hwif_signals(output_signals)
         if not input_signals and not output_signals:

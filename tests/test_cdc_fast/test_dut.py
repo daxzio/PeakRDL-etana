@@ -8,7 +8,7 @@ from cocotb import start_soon, test
 from cocotb.triggers import ClockCycles, ReadOnly, RisingEdge
 from cocotb.utils import get_sim_time
 
-from cdc_tb import CdcTB, DstAccCount, rtl_text
+from cdc_tb import CdcTB, DstAccCount, core_sig, rtl_text
 
 
 def _ns() -> float:
@@ -49,12 +49,14 @@ def set_fast_mode(dut, tb: CdcTB, on: bool) -> None:
 async def _ack_latency(dut, box: dict) -> None:
     # RisingEdge runs before the NBA, so a one-cycle cpuif_req pulse is already
     # gone if we sample there. ReadOnly is after the flops and the ack combo.
+    req_sig = core_sig(dut, "cpuif_req")
+    ack_sig = core_sig(dut, "cpuif_rd_ack")
     while True:
         await RisingEdge(dut.clk)
         await ReadOnly()
         try:
-            req = int(dut.cpuif_req.value) == 1
-            ack = int(dut.cpuif_rd_ack.value) == 1
+            req = int(req_sig.value) == 1
+            ack = int(ack_sig.value) == 1
         except ValueError:
             continue
         if req and "t0" not in box:

@@ -128,6 +128,12 @@ class StructWrapperGenerator:
             etana_extra.append(f"input wire {domain.inst_name}")
             if domain.fast_mode_en:
                 etana_extra.append(f"input wire {domain.inst_name}_fast_mode_en")
+            etana_extra.append(f"output logic cdc_{domain.inst_name}_dst_acc_en")
+            rst_suffix = "_n" if ds.default_reset_activelow else ""
+            etana_extra.append(
+                f"output logic cdc_{domain.inst_name}_dst_rst{rst_suffix}"
+            )
+            etana_extra.append(f"output logic [1:0] cdc_{domain.inst_name}_state")
         if etana_extra:
             etana_extra.insert(
                 0,
@@ -172,6 +178,18 @@ class StructWrapperGenerator:
                 core_connections.append(
                     f"        .{domain.inst_name}_fast_mode_en({domain.inst_name}_fast_mode_en),"
                 )
+            rst_suffix = "_n" if ds.default_reset_activelow else ""
+            core_connections.append(
+                f"        .cdc_{domain.inst_name}_dst_acc_en("
+                f"cdc_{domain.inst_name}_dst_acc_en),"
+            )
+            core_connections.append(
+                f"        .cdc_{domain.inst_name}_dst_rst{rst_suffix}("
+                f"cdc_{domain.inst_name}_dst_rst{rst_suffix}),"
+            )
+            core_connections.append(
+                f"        .cdc_{domain.inst_name}_state(cdc_{domain.inst_name}_state),"
+            )
         for signal in ds.out_of_hier_signals.values():
             name = kwf(signal.inst_name)
             core_connections.append(f"        .{name}({name}),")

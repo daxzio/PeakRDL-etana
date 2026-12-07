@@ -156,8 +156,11 @@ fi
 #     SKIP_TESTS+=("test_example")
 # fi
 
-# CDC cells and UDPs are etana-only.
-if [ "$REGBLOCK" -eq 1 ] || [ "$STRUCT" -eq 1 ] || [ "$GHDL" -eq 1 ] || [ "$NVC" -eq 1 ] || [ "$XEZIM" -eq 1 ]; then
+# CDC cells and UDPs are etana-only. STRUCT=1 runs them too: the struct top and
+# its flattening wrapper both pass through the flat hwif names, the CDC clocks,
+# fast_mode_en, and the per-domain observability ports (cdc_<domain>_dst_acc_en,
+# _dst_rst, _state). Deeper core nets are reached through cdc_tb.core_sig.
+if [ "$REGBLOCK" -eq 1 ] || [ "$GHDL" -eq 1 ] || [ "$NVC" -eq 1 ] || [ "$XEZIM" -eq 1 ]; then
     SKIP_TESTS+=("test_cdc" "test_cdc_fast" "test_cdc_groups")
     SKIP_TESTS+=("test_cdc_array" "test_cdc_wide" "test_cdc_sync_cell" "test_cdc_example")
     SKIP_TESTS+=("test_cdc_rst" "test_cdc_rst_n" "test_cdc_arst" "test_cdc_arst_n")

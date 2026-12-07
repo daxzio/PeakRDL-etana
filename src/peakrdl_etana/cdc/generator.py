@@ -119,9 +119,9 @@ class CdcImplementationGenerator:
         lines.append(f"    logic [{data_w - 1}:0] {pfx}_rd_data;")
         lines.append(f"    logic [{data_w - 1}:0] {pfx}_dst_rd_data;")
         dst_rst = self.domain_reset_net(pfx)
-        lines.append(f"    logic {dst_rst};")
         lines.append(f"    logic {pfx}_rst_sync_q;")
-        lines.append(f"    logic {pfx}_dst_acc_en;")
+        # {pfx}_dst_acc_en, {pfx}_dst_rst and {pfx}_state are output ports of the
+        # module (declared in module_tmpl.sv).
         lines.append(f"    logic {pfx}_dst_is_wr;")
         lines.append(f"    logic [{idx_w - 1}:0] {pfx}_dst_idx;")
         lines.append(f"    logic [{data_w - 1}:0] {pfx}_dst_wr_data;")
@@ -379,7 +379,6 @@ class CdcImplementationGenerator:
             f"    localparam logic [1:0] {pfx}_IDLE = 2'd0;",
             f"    localparam logic [1:0] {pfx}_BUSY = 2'd1;",
             f"    localparam logic [1:0] {pfx}_FULL = 2'd2;",
-            f"    logic [1:0] {pfx}_state;",
             f"    logic [1:0] {pfx}_nxt_state;",
             f"    logic {pfx}_ack_ok;",
             f"    logic {pfx}_acc_issue_en;",

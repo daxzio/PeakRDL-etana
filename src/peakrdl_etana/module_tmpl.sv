@@ -18,6 +18,9 @@ module {{ds.core_module_name}}
         {%- if domain.fast_mode_en %}
         input wire {{domain.inst_name}}_fast_mode_en,
         {%- endif %}
+        output logic cdc_{{domain.inst_name}}_dst_acc_en,
+        output logic cdc_{{domain.inst_name}}_dst_rst{% if ds.default_reset_activelow %}_n{% endif %},
+        output logic [1:0] cdc_{{domain.inst_name}}_state,
         {%- endfor %}
 
         {%- for signal in ds.out_of_hier_signals.values() %}

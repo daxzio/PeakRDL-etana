@@ -206,6 +206,15 @@ export XEZIM_BIN
 endif
 endif
 
+# Per-test RTL additions on top of the generated sources, for example a custom
+# --sync-cell module. Kept separate because the mode blocks above replace
+# VERILOG_SOURCES outright.
+ifeq ($(TOPLEVEL_LANG),verilog)
+ifneq ($(strip $(TEST_VERILOG_SOURCES)),)
+VERILOG_SOURCES += $(TEST_VERILOG_SOURCES)
+endif
+endif
+
 # A synthesis check elaborates generated RTL and does not need a simulator.
 # Skip the cocotb makefile when every goal is generate/synth/clean, so
 # `make yosys` runs without cocotb installed.
