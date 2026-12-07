@@ -1,8 +1,10 @@
 """
 Command Line Interface for HWIF Wrapper Generator
 """
+
 import argparse
 import sys
+from .cpuif_map import build_cpuif_map
 from .generator import generate_wrapper
 
 
@@ -21,17 +23,7 @@ def main():
     parser.add_argument(
         "--cpuif",
         default="apb3",
-        choices=[
-            "passthrough",
-            "apb3",
-            "apb3-flat",
-            "apb4",
-            "apb4-flat",
-            "axi4-lite",
-            "axi4-lite-flat",
-            "avalon-mm",
-            "avalon-mm-flat",
-        ],
+        choices=sorted(build_cpuif_map("etana")),
         help="CPU interface type (default: apb3)",
     )
 

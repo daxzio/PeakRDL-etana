@@ -5,8 +5,8 @@ Constructs the wrapper module content
 
 import os
 import re
-import sys
 from typing import List, Optional, Tuple
+from .cpuif_map import flattened_class
 from .parser import HwifSignal
 from .template_generator import generate_flat_assignments
 
@@ -141,11 +141,7 @@ def build_cpuif_flat(cpuif) -> Optional[CpuifFlat]:
     if not getattr(cpuif, "is_interface", False):
         return None
 
-    flat_cls = getattr(
-        sys.modules[cpuif.__class__.__module__],
-        cpuif.__class__.__name__ + "_flattened",
-        None,
-    )
+    flat_cls = flattened_class(type(cpuif))
     if flat_cls is None:
         return None
 

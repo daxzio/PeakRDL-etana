@@ -1,13 +1,20 @@
 """
 Main Wrapper Generator
 """
+
 import os
 import shutil
 import tempfile
 from typing import Optional
+
 from systemrdl import RDLCompiler
-from peakrdl_regblock import RegblockExporter
-from .parser import parse_hwif_report
+
+from peakrdl_etana import RegblockExporter
+from peakrdl_etana.identifier_filter import kw_filter as kwf
+from peakrdl_etana.udps import ALL_UDPS
+
+from .cpuif_map import build_cpuif_map, core_and_wrapper_classes, flat_key
+from .parser import dedupe_hwif_signals, parse_hwif_report
 from .wrapper_builder import WrapperBuilder, build_cpuif_flat
 
 
@@ -20,7 +27,7 @@ def generate_wrapper(
     **export_kwargs,
 ) -> None:
     """
-    Generate regblock with hwif wrapper
+    Generate a struct top module with a flattened hwif wrapper
 
     Parameters:
         rdl_files: List of RDL files to compile
@@ -33,9 +40,6 @@ def generate_wrapper(
     # Compile RDL
     rdlc = RDLCompiler()
 
-    # Register PeakRDL-regblock UDPs
-    from peakrdl_regblock.udps import ALL_UDPS
-
     for udp in ALL_UDPS:
         rdlc.register_udp(udp)
 
@@ -44,91 +48,83 @@ def generate_wrapper(
 
     root = rdlc.elaborate()
 
-    # Import CPU interface class
-    from peakrdl_regblock.cpuif import apb3, apb4, axi4lite, passthrough, avalon
+    cpuif_map = build_cpuif_map("etana")
+    if cpuif not in cpuif_map:
+        available = ", ".join(sorted(cpuif_map.keys()))
+        raise ValueError(
+            f"CPU interface '{cpuif}' is not available.\n"
+            f"Available interfaces: {available}"
+        )
 
-    cpuif_map = {
-        "passthrough": passthrough.PassthroughCpuif,
-        "apb3": apb3.APB3_Cpuif,
-        "apb3-flat": apb3.APB3_Cpuif_flattened,
-        "apb4": apb4.APB4_Cpuif,
-        "apb4-flat": apb4.APB4_Cpuif_flattened,
-        "axi4-lite": axi4lite.AXI4Lite_Cpuif,
-        "axi4-lite-flat": axi4lite.AXI4Lite_Cpuif_flattened,
-        "avalon-mm": avalon.Avalon_Cpuif,
-        "avalon-mm-flat": avalon.Avalon_Cpuif_flattened,
-    }
+    # The struct top wraps a flat core, so the exporter gets the flat class and
+    # the bridge decides intf-vs-flat from which class the caller asked for.
+    core_cls, wrapper_cls = core_and_wrapper_classes(cpuif_map[cpuif])
+    if core_cls is None:
+        raise ValueError(f"CPU interface '{cpuif}' has no flattened variant")
 
-    cpuif_cls = cpuif_map.get(cpuif, apb4.APB4_Cpuif)
+    if module_name is None:
+        actual_module_name = kwf(root.top.inst_name)
+    else:
+        actual_module_name = module_name
 
-    # Create temporary directory for hwif report
+    if package_name is None:
+        actual_package_name = f"{actual_module_name}_pkg"
+    else:
+        actual_package_name = package_name
+
     with tempfile.TemporaryDirectory() as temp_dir:
-        # Export with hwif report enabled
         exp = RegblockExporter()
         exp.export(
             root,
             temp_dir,
-            cpuif_cls=cpuif_cls,
+            cpuif_cls=core_cls,
             module_name=module_name,
             package_name=package_name,
             generate_hwif_report=True,
+            struct_wrapper=True,
+            struct_wrapper_cpuif=(
+                "intf" if getattr(wrapper_cls, "is_interface", False) else "flat"
+            ),
+            etana_cpuif_key=flat_key(cpuif),
             **export_kwargs,
         )
 
-        # Get the actual module and package names
-        if module_name is None:
-            from peakrdl_regblock.identifier_filter import kw_filter as kwf
-
-            actual_module_name = kwf(root.top.inst_name)
-        else:
-            actual_module_name = module_name
-
-        if package_name is None:
-            actual_package_name = f"{actual_module_name}_pkg"
-        else:
-            actual_package_name = package_name
-
-        # Copy base files to output
-        import shutil
-
         os.makedirs(output_dir, exist_ok=True)
 
-        shutil.copy2(
-            os.path.join(temp_dir, f"{actual_package_name}.sv"),
-            os.path.join(output_dir, f"{actual_package_name}.sv"),
-        )
-        shutil.copy2(
-            os.path.join(temp_dir, f"{actual_module_name}.sv"),
-            os.path.join(output_dir, f"{actual_module_name}.sv"),
-        )
+        for generated in (
+            f"{actual_package_name}.sv",
+            f"{actual_module_name}.sv",
+            f"{actual_module_name}_flat.sv",
+        ):
+            src = os.path.join(temp_dir, generated)
+            if os.path.isfile(src):
+                shutil.copy2(src, os.path.join(output_dir, generated))
 
-        # Check if hwif report exists
         report_path = os.path.join(temp_dir, f"{actual_module_name}_hwif.rpt")
-
         if not os.path.exists(report_path):
             print("No hwif report generated - design may not have hwif structs")
             return
 
-        # Parse hwif report
         input_signals, output_signals = parse_hwif_report(report_path)
-
+        input_signals = dedupe_hwif_signals(input_signals)
+        output_signals = dedupe_hwif_signals(output_signals)
         if not input_signals and not output_signals:
             print("No hwif signals found - skipping wrapper generation")
             return
 
-        # Read module file to extract info
-        module_path = os.path.join(output_dir, f"{actual_module_name}.sv")
-        with open(module_path, "r", encoding="utf-8") as f:
+        with open(
+            os.path.join(output_dir, f"{actual_module_name}.sv"), encoding="utf-8"
+        ) as f:
             module_content = f.read()
 
-        cpuif_flat = build_cpuif_flat(exp.cpuif)
+        # An interface CPUIF ships its own interface definition next to the RTL.
+        cpuif_flat = build_cpuif_flat(wrapper_cls(exp))
         if cpuif_flat is not None:
             shutil.copy2(
                 cpuif_flat.sv_path,
                 os.path.join(output_dir, os.path.basename(cpuif_flat.sv_path)),
             )
 
-        # Build and write wrapper
         builder = WrapperBuilder(
             module_name=actual_module_name,
             package_name=actual_package_name,
@@ -139,13 +135,12 @@ def generate_wrapper(
             cpuif_flat=cpuif_flat,
         )
 
-        wrapper_content = builder.generate()
-
         wrapper_path = os.path.join(output_dir, f"{actual_module_name}_wrapper.sv")
         with open(wrapper_path, "w", encoding="utf-8") as f:
-            f.write(wrapper_content)
+            f.write(builder.generate())
 
         print(f"Generated files in {output_dir}:")
         print(f"  - {actual_package_name}.sv")
         print(f"  - {actual_module_name}.sv")
+        print(f"  - {actual_module_name}_flat.sv")
         print(f"  - {actual_module_name}_wrapper.sv")

@@ -2,6 +2,7 @@
 HWIF Report Parser
 Parses hwif report files to extract signal information
 """
+
 import re
 from typing import List, Tuple
 
@@ -125,6 +126,22 @@ def parse_hwif_report(report_path: str) -> Tuple[List[HwifSignal], List[HwifSign
                 output_signals.append(signal)
 
     return input_signals, output_signals
+
+
+def dedupe_hwif_signals(signals: List[HwifSignal]) -> List[HwifSignal]:
+    """Drop repeated ``struct_path`` entries, keeping the first occurrence.
+
+    A report lists one row per field, but the flattened wrapper declares one
+    port per struct member, so repeats must collapse before port generation.
+    """
+    seen: set[str] = set()
+    unique: List[HwifSignal] = []
+    for signal in signals:
+        if signal.struct_path in seen:
+            continue
+        seen.add(signal.struct_path)
+        unique.append(signal)
+    return unique
 
 
 def parse_signal_line(line: str) -> HwifSignal:

@@ -277,7 +277,7 @@ regblock:
 	rm -rf regblock-rtl/*
 	#peakrdl regblock ${UDPS} regblock.rdl -o regblock-rtl/ --hwif-wrapper --cpuif ${CPUIF} --rename regblock
 	peakrdl regblock ${UDPS} regblock.rdl -o regblock-rtl/ --cpuif ${CPUIF} ${PEAKRDL_ARGS} --rename regblock
-	../../scripts/hwif_wrapper_tool/generate_wrapper.py ${UDPS} regblock.rdl -o regblock-rtl/ --cpuif ${CPUIF} --rename regblock
+	../../scripts/hwif_wrapper_tool/generate_wrapper.py ${UDPS} regblock.rdl -o regblock-rtl/ --cpuif ${CPUIF} --rename regblock --exporter regblock
 	../../scripts/strip_trailing_whitespace.py regblock-rtl/
 	@if [ "$(GIT_CHECK)" -eq 1 ]; then \
 		$(MAKE) check-regblock; \
@@ -324,7 +324,7 @@ endif
 struct:
 	rm -rf struct-rtl/*
 	peakrdl etana ${UDPS} regblock.rdl -o struct-rtl/ --cpuif $(STRUCT_CORE_CPUIF) ${PEAKRDL_ARGS} --rename regblock --struct-wrapper --struct-wrapper-cpuif $(STRUCT_WRAPPER_CPUIF)
-	../../scripts/hwif_wrapper_tool/generate_wrapper.py ${UDPS} regblock.rdl -o struct-rtl/ --cpuif $(STRUCT_WRAP_CPUIF) --rename regblock --etana-udps \
+	../../scripts/hwif_wrapper_tool/generate_wrapper.py ${UDPS} regblock.rdl -o struct-rtl/ --cpuif $(STRUCT_WRAP_CPUIF) --rename regblock \
 		--existing-module struct-rtl/regblock.sv --hwif-report struct-rtl/regblock_hwif.rpt --package-file struct-rtl/regblock_pkg.sv
 	../../scripts/strip_trailing_whitespace.py struct-rtl/
 	@if [ "$(GIT_CHECK)" -eq 1 ]; then \

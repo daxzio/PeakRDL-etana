@@ -6,9 +6,9 @@ Usage:
     python3 generate_wrapper.py design.rdl -o output/ [options]
 
 No installation required - just run this script directly!
-Requires: peakrdl-regblock to be installed
+Requires: PeakRDL-etana (PeakRDL-regblock only for ``--exporter regblock``)
 
-Etana struct flow (skip regblock RTL export):
+Etana struct flow (reuse etana's own --struct-wrapper RTL, no export step):
     python3 generate_wrapper.py design.rdl -o struct-rtl/ --cpuif apb4 --rename regblock \
         --existing-module struct-rtl/regblock.sv \
         --hwif-report struct-rtl/regblock_hwif.rpt \
@@ -27,60 +27,50 @@ import tempfile
 script_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, script_dir)
 
-from hwif_wrapper_tool.parser import parse_hwif_report  # noqa: E402
+from hwif_wrapper_tool.cpuif_map import (  # noqa: E402
+    build_cpuif_map,
+    core_and_wrapper_classes,
+    flat_key,
+)
+from hwif_wrapper_tool.parser import (  # noqa: E402
+    dedupe_hwif_signals,
+    parse_hwif_report,
+)
 from hwif_wrapper_tool.wrapper_builder import (  # noqa: E402
     WrapperBuilder,
     build_cpuif_flat,
 )
 
+__all__ = ["build_cpuif_map", "main"]
 
-def build_cpuif_map() -> dict:
-    cpuif_map: dict = {}
 
-    def register_interface(module_name: str, class_name: str, key: str) -> None:
+def register_udps(rdlc, source: str) -> None:
+    """Register the UDP set that matches the exporter being used.
+
+    Etana's set is a superset of regblock's (extra CDC / early-read / reg-only
+    UDPs), and the names they share are identical, so the extras are always
+    safe to add on top.
+    """
+    from peakrdl_etana.udps import ALL_UDPS as ETANA_UDPS
+
+    if source == "regblock":
+        from peakrdl_regblock.udps import ALL_UDPS as REGBLOCK_UDPS
+
+        primary, extra = REGBLOCK_UDPS, ETANA_UDPS
+    else:
+        primary, extra = ETANA_UDPS, ()
+
+    for udp in primary:
+        rdlc.register_udp(udp)
+
+    names = {udp.name for udp in primary}
+    for udp in extra:
+        if udp.name in names:
+            continue
         try:
-            module = __import__(
-                f"peakrdl_regblock.cpuif.{module_name}", fromlist=[class_name]
-            )
-            if hasattr(module, class_name):
-                cpuif_map[key] = getattr(module, class_name)
-        except (ImportError, AttributeError):
+            rdlc.register_udp(udp)
+        except ValueError:
             pass
-
-    register_interface("passthrough", "PassthroughCpuif", "passthrough")
-    register_interface("apb3", "APB3_Cpuif", "apb3")
-    register_interface("apb3", "APB3_Cpuif_flattened", "apb3-flat")
-    register_interface("apb4", "APB4_Cpuif", "apb4")
-    register_interface("apb4", "APB4_Cpuif_flattened", "apb4-flat")
-    register_interface("axi4lite", "AXI4Lite_Cpuif", "axi4-lite")
-    register_interface("axi4lite", "AXI4Lite_Cpuif_flattened", "axi4-lite-flat")
-    register_interface("avalon", "Avalon_Cpuif", "avalon-mm")
-    register_interface("avalon", "Avalon_Cpuif_flattened", "avalon-mm-flat")
-    register_interface("ahb", "AHB_Cpuif", "ahblite")
-    register_interface("ahb", "AHB_Cpuif_flattened", "ahblite-flat")
-    register_interface("ahb", "AHBPipeline_Cpuif", "ahb")
-    register_interface("ahb", "AHBPipeline_Cpuif_flattened", "ahb-flat")
-    register_interface("obi", "OBI_Cpuif", "obi")
-    register_interface("obi", "OBI_Cpuif_flattened", "obi-flat")
-    register_interface("wishbone", "Wishbone_Cpuif", "wishbone")
-    register_interface("wishbone", "Wishbone_Cpuif_flattened", "wishbone-flat")
-
-    # AHB lives in PeakRDL-etana (upstream regblock no longer ships these Cpuif types).
-    from peakrdl_etana.cpuif.ahb import (  # noqa: WPS433
-        AHBPipeline_Cpuif,
-        AHBPipeline_Cpuif_flattened,
-    )
-    from peakrdl_etana.cpuif.ahblite import (  # noqa: WPS433
-        AHB_Cpuif,
-        AHB_Cpuif_flattened,
-    )
-
-    cpuif_map.setdefault("ahblite", AHB_Cpuif)
-    cpuif_map.setdefault("ahblite-flat", AHB_Cpuif_flattened)
-    cpuif_map.setdefault("ahb", AHBPipeline_Cpuif)
-    cpuif_map.setdefault("ahb-flat", AHBPipeline_Cpuif_flattened)
-
-    return cpuif_map
 
 
 def parse_pkg_dimensions(package_path: str) -> tuple[int, int]:
@@ -108,17 +98,6 @@ class _ExporterShim:
         )()
 
 
-def _dedupe_hwif_signals(signals: list) -> list:
-    seen: set[str] = set()
-    unique = []
-    for signal in signals:
-        if signal.struct_path in seen:
-            continue
-        seen.add(signal.struct_path)
-        unique.append(signal)
-    return unique
-
-
 def _emit_wrapper(
     output_dir: str,
     module_name: str,
@@ -132,8 +111,8 @@ def _emit_wrapper(
 
     if os.path.isfile(report_path):
         input_signals, output_signals = parse_hwif_report(report_path)
-        input_signals = _dedupe_hwif_signals(input_signals)
-        output_signals = _dedupe_hwif_signals(output_signals)
+        input_signals = dedupe_hwif_signals(input_signals)
+        output_signals = dedupe_hwif_signals(output_signals)
     else:
         input_signals, output_signals = [], []
 
@@ -201,23 +180,40 @@ def main() -> None:
     parser.add_argument(
         "--etana-udps",
         action="store_true",
-        help="Register PeakRDL-etana UDPs when compiling RDL (for struct-wrapper RTL)",
+        help="Deprecated no-op; the etana exporter always registers etana UDPs",
+    )
+    parser.add_argument(
+        "--exporter",
+        choices=["etana", "regblock"],
+        default="etana",
+        help=(
+            "Exporter used for the RTL + hwif report step (default: etana). "
+            "Pass 'regblock' to regenerate the PeakRDL-regblock parity baseline."
+        ),
     )
 
     args = parser.parse_args()
 
     try:
         from systemrdl import RDLCompiler
-        from peakrdl_regblock import RegblockExporter
-        from peakrdl_regblock.udps import ALL_UDPS
-        from peakrdl_regblock.identifier_filter import kw_filter as kwf
+        from peakrdl_etana.identifier_filter import kw_filter as kwf
 
-        cpuif_map = build_cpuif_map()
-        if "apb3" not in cpuif_map:
-            raise RuntimeError(
-                "peakrdl-regblock installation is missing required APB3 interface"
+        # The inner core RTL decides which package's CPUIF classes are valid:
+        # etana's flat core needs etana's, and a regblock export renders
+        # regblock's own templates.
+        cpuif_source = "regblock" if args.exporter == "regblock" else "etana"
+        if args.existing_module and cpuif_source == "regblock":
+            raise ValueError(
+                "--existing-module reuses PeakRDL-etana struct RTL; "
+                "drop --exporter regblock"
             )
 
+        cpuif_map = build_cpuif_map(cpuif_source)
+        if cpuif_source == "regblock" and not cpuif_map:
+            raise RuntimeError(
+                "--exporter regblock requires peakrdl-regblock "
+                "(pip install peakrdl-regblock)"
+            )
         if args.cpuif not in cpuif_map:
             available = ", ".join(sorted(cpuif_map.keys()))
             raise ValueError(
@@ -227,19 +223,7 @@ def main() -> None:
         cpuif_cls = cpuif_map[args.cpuif]
 
         rdlc = RDLCompiler()
-        for udp in ALL_UDPS:
-            rdlc.register_udp(udp)
-        if args.etana_udps or args.existing_module:
-            from peakrdl_etana.udps import ALL_UDPS as ETANA_UDPS
-
-            regblock_udp_names = {udp.name for udp in ALL_UDPS}
-            for udp in ETANA_UDPS:
-                if udp.name in regblock_udp_names:
-                    continue
-                try:
-                    rdlc.register_udp(udp)
-                except ValueError:
-                    pass
+        register_udps(rdlc, cpuif_source)
 
         for rdl_file in args.rdl_files:
             rdlc.compile_file(rdl_file)
@@ -292,16 +276,63 @@ def main() -> None:
             return
 
         with tempfile.TemporaryDirectory() as temp_dir:
-            exp = RegblockExporter()
-            exp.export(
-                root,
-                temp_dir,
-                cpuif_cls=cpuif_cls,
-                module_name=args.module_name,
-                package_name=args.package_name,
-                generate_hwif_report=True,
-                reuse_hwif_typedefs=(args.type_style == "lexical"),
-            )
+            if cpuif_source == "etana":
+                from peakrdl_etana import RegblockExporter
+
+                # The struct top wraps a flat core: the exporter renders the
+                # flat class's template, and the bridge adds the interface.
+                core_cls, wrapper_cls = core_and_wrapper_classes(cpuif_cls)
+                if core_cls is None:
+                    raise ValueError(
+                        f"CPU interface '{args.cpuif}' has no flat variant"
+                    )
+                exp = RegblockExporter()
+                exp.export(
+                    root,
+                    temp_dir,
+                    cpuif_cls=core_cls,
+                    module_name=args.module_name,
+                    package_name=args.package_name,
+                    generate_hwif_report=True,
+                    reuse_hwif_typedefs=(args.type_style == "lexical"),
+                    struct_wrapper=True,
+                    struct_wrapper_cpuif=(
+                        "intf"
+                        if getattr(wrapper_cls, "is_interface", False)
+                        else "flat"
+                    ),
+                    etana_cpuif_key=flat_key(args.cpuif),
+                )
+                # exp.cpuif is the flat core's CPUIF; the wrapper's port needs
+                # the interface variant so the intf .sv gets copied alongside.
+                wrapper_cpuif = wrapper_cls(exp)
+                # Standalone generation: ship everything this export produced.
+                # Wrapping RTL that was generated elsewhere (e.g. with extra
+                # --default-reset/--flatten-nested-blocks) must use
+                # --existing-module instead, or those options would be lost.
+                extra_modules = [
+                    f"{actual_package_name}.sv",
+                    f"{actual_module_name}.sv",
+                    f"{actual_module_name}_flat.sv",
+                ]
+            else:
+                from peakrdl_regblock import RegblockExporter
+
+                exp = RegblockExporter()
+                exp.export(
+                    root,
+                    temp_dir,
+                    cpuif_cls=cpuif_cls,
+                    module_name=args.module_name,
+                    package_name=args.package_name,
+                    generate_hwif_report=True,
+                    reuse_hwif_typedefs=(args.type_style == "lexical"),
+                )
+                wrapper_cpuif = exp.cpuif
+                # The parity baseline's RTL comes from `peakrdl regblock` with
+                # the test's own options; copying our default-flavoured export
+                # over it would silently drop those.
+                extra_modules = []
 
             report_path = os.path.join(temp_dir, f"{actual_module_name}_hwif.rpt")
             module_path = os.path.join(temp_dir, f"{actual_module_name}.sv")
@@ -315,8 +346,15 @@ def main() -> None:
                 root.top.inst_name,
                 module_content,
                 report_path,
-                exp.cpuif,
+                wrapper_cpuif,
             )
+
+            os.makedirs(args.output, exist_ok=True)
+            for name in extra_modules:
+                src = os.path.join(temp_dir, name)
+                if os.path.isfile(src):
+                    shutil.copy2(src, os.path.join(args.output, name))
+
             print("\n✅ Wrapper generation complete!")
 
     except Exception as e:

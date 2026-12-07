@@ -5,13 +5,17 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "peakrdl-hwif-wrapper"
 version = "0.1.0"
-description = "Standalone tool to generate hwif wrapper for PeakRDL-regblock"
+description = "Generate an hwif-flattening wrapper for a PeakRDL-etana struct top"
 requires-python = ">=3.10"
 dependencies = [
     "systemrdl-compiler>=1.27",
-    "peakrdl-regblock>=1.0",
+    "peakrdl-etana",
     "Jinja2>=2.11",
 ]
+
+[project.optional-dependencies]
+# Only for regenerating the PeakRDL-regblock parity baseline (--exporter regblock).
+regblock = ["peakrdl-regblock>=1.0"]
 
 [project.scripts]
 peakrdl-hwif-wrapper = "hwif_wrapper_tool.cli:main"

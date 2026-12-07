@@ -59,6 +59,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Support for read-write, read-only, and write-only registers
   - Support for read-write, read-only, and write-only memories
 
+### Changed
+- **HWIF wrapper tool no longer needs ``peakrdl-regblock``**: it defaults to
+  PeakRDL-etana's exporter and CPUIF classes (``--exporter etana``), and generates
+  from ``--struct-wrapper`` directly. ``--exporter regblock`` opts into the
+  regblock parity baseline and is what ``tests.mak``'s ``regblock`` target now
+  passes explicitly. The struct flow (``--existing-module``) imports neither
+  package's regblock modules. ``peakrdl-hwif-wrapper`` depends on
+  ``peakrdl-etana``; regblock moved to an optional ``regblock`` extra.
+- ``test_standalone.sh`` no longer hardcodes an absolute regblock checkout or
+  verilator path: it resolves the checkout's own ``hdl-src`` and uses
+  ``$VERILATOR``/``PATH``.
+
 ### Fixed
 - **Struct wrapper AHB CI**: ``generate_wrapper.py`` resolved interface RTL only
   from installed packages, so a wheel install (as in CI) could not find
