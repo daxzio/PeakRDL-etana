@@ -2,6 +2,7 @@
 Wrapper Builder
 Constructs the wrapper module content
 """
+
 import os
 import re
 import sys
@@ -41,27 +42,50 @@ def _port_signal_name(port_decl: str) -> str:
 
 
 def _find_intf_sv(intf_type: str) -> str:
+    """Locate an interface ``.sv`` for the wrapper top.
+
+    Searched in order: ``$PEAKRDL_ETANA_HDL_SRC``, the repo checkout that owns
+    this script (``<repo>/hdl-src``), and the installed etana/regblock packages.
+    The repo root is what makes CI work: the wheel carries no interface RTL, but
+    the tests always run from a checkout.
+    """
+    from pathlib import Path
+
     import peakrdl_etana
-    import peakrdl_regblock
 
     filenames = [f"{intf_type}.sv"]
     if intf_type == "ahb_intf":
         filenames.append("ahblite_intf.sv")
 
-    roots = [
-        os.path.dirname(peakrdl_regblock.__file__),
-        os.path.dirname(peakrdl_etana.__file__),
-    ]
+    roots = []
+    env_root = os.environ.get("PEAKRDL_ETANA_HDL_SRC")
+    if env_root:
+        roots.append(env_root)
+    # scripts/hwif_wrapper_tool/hwif_wrapper_tool/wrapper_builder.py -> repo root
+    roots.append(str(Path(__file__).resolve().parents[3]))
+    roots.append(os.path.dirname(peakrdl_etana.__file__))
+    try:
+        import peakrdl_regblock
+
+        roots.append(os.path.dirname(peakrdl_regblock.__file__))
+    except ImportError:
+        pass
+
     for root in roots:
         cursor = root
-        for _ in range(4):
+        for _ in range(5):
             for name in filenames:
                 path = os.path.join(cursor, "hdl-src", name)
                 if os.path.isfile(path):
                     return path
-            cursor = os.path.dirname(cursor)
+            parent = os.path.dirname(cursor)
+            if parent == cursor:
+                break
+            cursor = parent
+
     raise FileNotFoundError(
-        f"Could not find hdl-src/{intf_type}.sv (or ahblite_intf.sv for AHB)"
+        f"Could not find hdl-src/{intf_type}.sv (or ahblite_intf.sv for AHB) "
+        f"under: {', '.join(roots)}"
     )
 
 

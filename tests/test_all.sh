@@ -125,6 +125,17 @@ if [ "$GHDL" -eq 1 ] || [ "$NVC" -eq 1 ] || [ "$XEZIM" -eq 1 ]; then
     # field_reset hierarchy is covered for etana and PeakRDL-regblock, not VHDL.
     SKIP_TESTS+=("test_field_reset_hier")
 fi
+# xezim propagates X. HRDATA is don't-care during an AHB write response, but
+# cocotbext-ahb reads it when logging every transfer. Writing an unreset field
+# (test_field_reset_hier has one) leaves the readback mux X, so the BFM raises
+# "Can't convert LogicArray to int". Verilator/icarus zero-fill X and pass.
+if [ "$SIM" = "xezim" ]; then
+    case " $CPUIF " in
+        *" ahblite"*)
+            SKIP_TESTS+=("test_field_reset_hier")
+            ;;
+    esac
+fi
 # Skip certain tests when REGBLOCK=1
 if [ "$STRUCT" -eq 1 ]; then
     # External full-span mem functional readback (under investigation for struct stack).

@@ -60,6 +60,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Support for read-write, read-only, and write-only memories
 
 ### Fixed
+- **Struct wrapper AHB CI**: ``generate_wrapper.py`` resolved interface RTL only
+  from installed packages, so a wheel install (as in CI) could not find
+  ``ahb_intf.sv``/``ahblite_intf.sv`` and every AHB struct test aborted. It now
+  searches ``$PEAKRDL_ETANA_HDL_SRC``, the repo checkout that owns the script
+  (``<repo>/hdl-src``), then the installed packages, and no longer requires
+  ``peakrdl-regblock`` to be importable. The ``test_ahb_pipeline`` external-reg
+  emulator also discovers the flattened ``hwif_out_<reg>_wr_data_<field>`` name
+  instead of hard-coding a field from an unrelated RDL, and
+  ``test_field_reset_hier`` is skipped for xezim AHB-Lite runs (HRDATA is X
+  during a write to an unreset field, which the cocotbext-ahb BFM cannot log).
 - **CDC domain reset polarity**: Domain reset follows ``--default-reset`` (``cdc_<clk>_dst_rst``
   or ``cdc_<clk>_dst_rst_n`` from the reset synchronizer). No inverter or OR on
   that assign, except the ``--test-mode`` mux, which keeps the same polarity.
