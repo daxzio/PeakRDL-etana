@@ -12,8 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ``regblock_wrapper`` flattening (``make struct`` + Verilator/xezim), mirroring
   ``REGBLOCK=1`` but using PeakRDL-etana RTL throughout.
 - **`--struct-wrapper`**: Optional regblock-compatible top module and package
-  wrapping the flat etana core (`<module>_flat.sv`). Requires
-  ``peakrdl-regblock`` (``pip install peakrdl-etana[struct-wrapper]``). Use
+  wrapping the flat etana core (`<module>_flat.sv`). The struct generators are
+  vendored from ``peakrdl-regblock`` (LGPL-3.0), so this no longer requires the
+  ``peakrdl-regblock`` package at runtime; it is a test-only parity oracle
+  (``pip install peakrdl-etana[test]``). Use
   ``--struct-wrapper-cpuif intf`` (default) or ``flat``.
 - **CDC registers (``cdc_clk``)**: Cross-domain storage with the toggle handshake
   written into the generated module. UDPs ``cdc_clk``, ``cdc_fast_mode_en``,

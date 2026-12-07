@@ -43,9 +43,9 @@ classifiers = [
 cli = [
     "peakrdl-cli >= 1.2.3",
 ]
-struct-wrapper = [
-    "peakrdl-regblock >= 1.1",
-]
+# peakrdl-regblock is a dev/test-only dependency (parity oracle). The
+# --struct-wrapper feature vendors the generators it needs, so runtime etana
+# has no regblock dependency.
 test = [
     "peakrdl-regblock >= 1.1",
 ]

@@ -24,15 +24,27 @@ class CpuifBridge:
 
 
 _CPUIF_MAP: dict[str, tuple[str, str, str]] = {
-    "apb3-flat": ("apb3", "APB3_Cpuif", "APB3_Cpuif_flattened"),
-    "apb4-flat": ("apb4", "APB4_Cpuif", "APB4_Cpuif_flattened"),
-    "axi4-lite-flat": ("axi4lite", "AXI4Lite_Cpuif", "AXI4Lite_Cpuif_flattened"),
-    "avalon-mm-flat": ("avalon", "Avalon_Cpuif", "Avalon_Cpuif_flattened"),
-    "obi-flat": ("obi", "OBI_Cpuif", "OBI_Cpuif_flattened"),
-    "wishbone-flat": ("wishbone", "Wishbone_Cpuif", "Wishbone_Cpuif_flattened"),
+    "apb3-flat": ("peakrdl_etana.cpuif.apb3", "APB3_Cpuif", "APB3_Cpuif_flattened"),
+    "apb4-flat": ("peakrdl_etana.cpuif.apb4", "APB4_Cpuif", "APB4_Cpuif_flattened"),
+    "axi4-lite-flat": (
+        "peakrdl_etana.cpuif.axi4lite",
+        "AXI4Lite_Cpuif",
+        "AXI4Lite_Cpuif_flattened",
+    ),
+    "avalon-mm-flat": (
+        "peakrdl_etana.cpuif.avalon",
+        "Avalon_Cpuif",
+        "Avalon_Cpuif_flattened",
+    ),
+    "obi-flat": ("peakrdl_etana.cpuif.obi", "OBI_Cpuif", "OBI_Cpuif_flattened"),
+    "wishbone-flat": (
+        "peakrdl_etana.cpuif.wishbone",
+        "Wishbone_Cpuif",
+        "Wishbone_Cpuif_flattened",
+    ),
 }
 
-# Etana ships AHB SystemVerilog intf + Cpuif (not in upstream peakrdl-regblock).
+# Etana ships AHB SystemVerilog intf + Cpuif.
 _ETANA_CPUIF_MAP: dict[str, tuple[str, str, str]] = {
     "ahblite-flat": (
         "peakrdl_etana.cpuif.ahblite",
@@ -102,10 +114,7 @@ def resolve_regblock_cpuif(exp: RegblockExporter, etana_cpuif_key: str):
     if entry is None:
         return None
     module_name, class_name, _ = entry
-    if module_name.startswith("peakrdl_"):
-        module = import_module(module_name)
-    else:
-        module = import_module(f"peakrdl_regblock.cpuif.{module_name}")
+    module = import_module(module_name)
     return getattr(module, class_name)
 
 

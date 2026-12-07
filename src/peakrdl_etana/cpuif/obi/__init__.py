@@ -2,9 +2,34 @@ from ...utils import clog2
 from ..base import CpuifBase
 
 
-class OBI_Cpuif_flattened(CpuifBase):
+class OBI_Cpuif(CpuifBase):
+    template_path = "obi_tmpl.sv"
+    is_interface = True
+
+    @property
+    def port_declaration(self) -> str:
+        return "obi_intf.subordinate s_obi"
+
+    def signal(self, name: str) -> str:
+        return "s_obi." + name
+
+    @property
+    def regblock_latency(self) -> int:
+        return max(self.exp.ds.min_read_latency, self.exp.ds.min_write_latency)
+
+    @property
+    def max_outstanding(self) -> int:
+        """
+        OBI supports multiple outstanding transactions.
+        Best performance when max outstanding is design latency + 1.
+        """
+        return self.regblock_latency + 1
+
+
+class OBI_Cpuif_flattened(OBI_Cpuif):
     template_path = "obi_tmpl.sv"
     supports_early_req = True
+    is_interface = False
 
     @property
     def port_declaration(self) -> str:

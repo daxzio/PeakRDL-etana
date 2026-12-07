@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 import io
-from typing import TYPE_CHECKING
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
-from peakrdl_regblock.hwif.generators import (
+from ..sv_int import SVInt
+from .struct_generators import (
     EnumGenerator,
     InputStructGenerator_Hier,
     InputStructGenerator_TypeScope,
     OutputStructGenerator_Hier,
     OutputStructGenerator_TypeScope,
+    RDLFlatStructGenerator,
 )
-
-from ..sv_int import SVInt
 
 if TYPE_CHECKING:
     from ..exporter import RegblockExporter
@@ -33,6 +34,8 @@ class RegblockStructHwif:
         self.has_input_struct = False
         self.has_output_struct = False
 
+        self._gen_in_cls: Callable[[Any], RDLFlatStructGenerator]
+        self._gen_out_cls: Callable[[Any], RDLFlatStructGenerator]
         if exp.ds.reuse_hwif_typedefs:
             self._gen_in_cls = InputStructGenerator_TypeScope
             self._gen_out_cls = OutputStructGenerator_TypeScope

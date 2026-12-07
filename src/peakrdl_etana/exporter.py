@@ -250,13 +250,7 @@ class RegblockExporter:
             report_gen.generate(report_path)
 
         if self.ds.struct_wrapper:
-            try:
-                from .struct_wrapper import StructWrapperGenerator
-            except ImportError as exc:
-                raise RuntimeError(
-                    "struct wrapper generation requires peakrdl-regblock; "
-                    "install with: pip install peakrdl-regblock"
-                ) from exc
+            from .struct_wrapper import StructWrapperGenerator
 
             StructWrapperGenerator(
                 self,

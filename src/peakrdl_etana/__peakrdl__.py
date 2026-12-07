@@ -6,7 +6,6 @@ from peakrdl.plugins.exporter import (
     ExporterSubcommandPlugin,
 )  # pylint: disable=import-error
 
-from . import entry_points
 from .cpuif import (
     CpuifBase,
     ahb,
@@ -77,29 +76,15 @@ class Exporter(ExporterSubcommandPlugin):
             "wishbone-flat": wishbone.Wishbone_Cpuif_flattened,
         }
 
-        # Load any cpuifs specified via entry points
-        for ep, dist in entry_points.get_entry_points("peakrdl_regblock.cpuif"):
-            name = ep.name
-            cpuif = ep.load()
-            if name in cpuifs:
-                raise RuntimeError(
-                    f"A plugin for 'peakrdl-regblock' tried to load cpuif '{name}' but it already exists"
-                )
-            if not issubclass(cpuif, CpuifBase):
-                raise TypeError(
-                    f"A plugin for 'peakrdl-regblock' tried to load cpuif '{name}' but it not a CpuifBase class"
-                )
-            cpuifs[name] = cpuif
-
         # Load any CPUIFs via config import
         for name, cpuif in self.cfg["cpuifs"].items():
             if name in cpuifs:
                 raise RuntimeError(
-                    f"A plugin for 'peakrdl-regblock' tried to load cpuif '{name}' but it already exists"
+                    f"A plugin for 'peakrdl-etana' tried to load cpuif '{name}' but it already exists"
                 )
             if not issubclass(cpuif, CpuifBase):
                 raise TypeError(
-                    f"A plugin for 'peakrdl-regblock' tried to load cpuif '{name}' but it not a CpuifBase class"
+                    f"A plugin for 'peakrdl-etana' tried to load cpuif '{name}' but it not a CpuifBase class"
                 )
             cpuifs[name] = cpuif
 
