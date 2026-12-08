@@ -205,6 +205,13 @@ class RegblockExporter:
         if self.ds.has_cdc_regs:
             self.cdc.get_implementation()
 
+        addr_decode_comb = self.address_decode.get_implementation()
+        self.ds.addr_decode_has_comb_block = bool(addr_decode_comb) or (
+            self.ds.has_external_addressable
+            or self.ds.err_if_bad_addr
+            or self.ds.err_if_bad_rw
+        )
+
         # Build Jinja template context
         context = {
             "cpuif": self.cpuif,
@@ -344,6 +351,7 @@ class DesignState:
         self.has_cdc_regs = False
 
         self.needs_decoded_wr_datapath = False
+        self.addr_decode_has_comb_block = False
         self.addr_decode_uses_next_cpuif_addr = False
         self.cpuif_wr_bits_used: set[int] = set()
         self.cpuif_wr_uses_full_bus = False

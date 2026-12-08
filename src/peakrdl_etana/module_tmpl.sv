@@ -170,6 +170,7 @@ module {{ds.module_name}}
     logic [{{cpuif.data_width-1}}:0] decoded_wr_biten;
 {%- endif %}
 
+{%- if ds.addr_decode_has_comb_block %}
     always @(*) begin
 {%- if ds.addr_decode_uses_next_cpuif_addr %}
         logic [{{cpuif.addr_width-1}}:0] next_cpuif_addr;
@@ -219,6 +220,7 @@ module {{ds.module_name}}
         {%- endif %}
     {%- endif %}
     end
+{%- endif %}
 
     // Pass down signals to next stage
 {%- if ds.has_external_block %}
