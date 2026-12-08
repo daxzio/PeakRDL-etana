@@ -106,8 +106,6 @@ class CdcImplementationGenerator:
         bus_clk = "clk"
 
         lines.append(f"    // CDC domain: {dom_clk}")
-        lines.append("    /* verilator lint_off UNUSED */")
-        lines.append("    /* verilator lint_off UNUSEDSIGNAL */")
         lines.append(f"    logic {pfx}_req;")
         lines.append(f"    logic {pfx}_req_is_wr;")
         lines.append(f"    logic {pfx}_req_np;")
@@ -246,9 +244,6 @@ class CdcImplementationGenerator:
                 self.exp.ds.top_node.cpuif_reset is not None,
             )
         )
-        lines.append("    /* verilator lint_on UNUSED */")
-        lines.append("    /* verilator lint_on UNUSEDSIGNAL */")
-
         return "\n".join(lines)
 
     def _sync(
@@ -636,6 +631,7 @@ class CdcRegLogicGenerator(RDLForLoopGenerator):
         self.bus_rst = self.exp.dereferencer.get_resetsignal(None)
         self.bus_ff = self.exp.dereferencer.get_always_ff_event(None)
         self._packed: set[str] = set()
+        self._max_dst_wr_bit = -1
 
     def _path_indexed(self, node: RegNode | FieldNode) -> IndexedPath:
         return self.impl._path_indexed(node)
@@ -766,7 +762,19 @@ class CdcRegLogicGenerator(RDLForLoopGenerator):
     def emit(self, top) -> str | None:
         self.start()
         RDLWalker().walk(top, self, skip_top=True)
+        self._emit_dst_wr_tieoff()
         return self.finish()
+
+    def _emit_dst_wr_tieoff(self) -> None:
+        if self._max_dst_wr_bit < 0 or self._max_dst_wr_bit >= self.data_w - 1:
+            return
+        hi = self.data_w - 1
+        lo = self._max_dst_wr_bit + 1
+        pfx = self.pfx
+        self.add_content(
+            f"    wire unused_{pfx}_dst_wr_pins = &{{1'b0, "
+            f"{pfx}_dst_wr_data[{hi}:{lo}], {pfx}_dst_wr_biten[{hi}:{lo}]}};"
+        )
 
     def enter_AddressableComponent(self, node: AddressableNode) -> WalkerAction | None:
         if node.external:
@@ -842,6 +850,7 @@ class CdcRegLogicGenerator(RDLForLoopGenerator):
                 self.add_content("        end")
             body_start = len(self.current_loop.children)
             if plain_write:
+                self._max_dst_wr_bit = max(self._max_dst_wr_bit, slice_hi)
                 biten = (
                     f"{pfx}_dst_wr_biten[{slice_hi}:{slice_lo}]"
                     if field.width > 1
@@ -876,18 +885,22 @@ class CdcRegLogicGenerator(RDLForLoopGenerator):
             if reset_value is None:
                 self._drop_reset_else(body_start)
 
-        key = node.get_path()
-        if key not in self._packed:
-            self._packed.add(key)
-            p = self._path_indexed(node)
-            rw = node.get_property("regwidth")
-            dims = unpacked_array_suffix(p.array_dimensions)
-            packed_ty = f" [{rw - 1}:0]" if rw > 1 else ""
-            self.push_top(f"logic{packed_ty} cdc_pack_{p.path}{dims};")
-            pack = self.impl.pack_ref(node)
-            if slot.kind == CdcSlotKind.READ_GROUP and not is_cdc_read_trigger(node):
-                self.add_content(f"    assign {pack} = {self.impl.snapshot_ref(node)};")
-            else:
+        emit_pack_to_slot = node.has_sw_readable and (
+            slot.kind == CdcSlotKind.SINGLE
+            or (slot.kind == CdcSlotKind.WRITE_GROUP and is_cdc_write_trigger(node))
+            or (slot.kind == CdcSlotKind.READ_GROUP and is_cdc_read_trigger(node))
+        )
+
+        if emit_pack_to_slot:
+            key = node.get_path()
+            if key not in self._packed:
+                self._packed.add(key)
+                p = self._path_indexed(node)
+                rw = node.get_property("regwidth")
+                dims = unpacked_array_suffix(p.array_dimensions)
+                packed_ty = f" [{rw - 1}:0]" if rw > 1 else ""
+                self.push_top(f"logic{packed_ty} cdc_pack_{p.path}{dims};")
+                pack = self.impl.pack_ref(node)
                 self.add_content(
                     f"    assign {pack} = {self.impl._pack_reg_expr(node)};"
                 )
@@ -912,11 +925,7 @@ class CdcRegLogicGenerator(RDLForLoopGenerator):
             self.add_content("        end")
             self.add_content("    end")
 
-        if node.has_sw_readable and (
-            slot.kind == CdcSlotKind.SINGLE
-            or (slot.kind == CdcSlotKind.WRITE_GROUP and is_cdc_write_trigger(node))
-            or (slot.kind == CdcSlotKind.READ_GROUP and is_cdc_read_trigger(node))
-        ):
+        if emit_pack_to_slot:
             val = self.impl.pack_ref(node)
             payload_w = node.get_property("regwidth")
             pad_w = self.data_w - payload_w

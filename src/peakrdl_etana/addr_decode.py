@@ -25,22 +25,43 @@ else:
 class AddressDecode:
     def __init__(self, exp: "RegblockExporter") -> None:
         self.exp = exp
+        self.used_strobes: set[str] = set()
+        self._implementation_cache: str | None = None
 
     @property
     def top_node(self) -> "AddrmapNode":
         return self.exp.ds.top_node
 
+    def _record_register_strobe_used(self, node: RegNode | FieldNode) -> None:
+        reg = node.parent if isinstance(node, FieldNode) else node
+        p = IndexedPath(self.top_node, reg)
+        self.used_strobes.add(f"decoded_reg_strb_{p.path}")
+
+    def register_strobe_name(self, node: RegNode) -> str:
+        p = IndexedPath(self.top_node, node)
+        return f"decoded_reg_strb_{p.path}"
+
+    def is_register_strobe_used(self, node: RegNode) -> bool:
+        return self.register_strobe_name(node) in self.used_strobes
+
+    def access_strobe_path(self, node: RegNode) -> IndexedPath:
+        """IndexedPath for a register decode strobe without recording usage."""
+        p = IndexedPath(self.top_node, node)
+        p.path = self.register_strobe_name(node)
+        return p
+
     def get_strobe_logic(self) -> str:
         logic_gen = DecodeStrbGenerator(self)
         s = logic_gen.get_logic(self.top_node)
-        assert s is not None  # guaranteed to have at least one reg
-        return s
+        return s if s is not None else ""
 
     def get_implementation(self) -> str:
+        if self._implementation_cache is not None:
+            return self._implementation_cache
         gen = DecodeLogicGenerator(self)
         s = gen.get_content(self.top_node)
-        assert s is not None
-        return s
+        self._implementation_cache = s if s is not None else ""
+        return self._implementation_cache
 
     def get_access_strobe(
         self, node: RegNode | FieldNode, reduce_substrobes: bool = True
@@ -48,6 +69,7 @@ class AddressDecode:
         """
         Returns the IndexedPath that represents the register/field's access strobe.
         """
+        self._record_register_strobe_used(node)
         if isinstance(node, FieldNode):
             field = node
             p = IndexedPath(self.top_node, node.parent)
@@ -114,7 +136,10 @@ class DecodeStrbGenerator(RDLForLoopGenerator):
         return self.finish()
 
     def build_logic(self, node: "RegNode", active=1) -> None:
-        p = self.addr_decode.get_access_strobe(node)
+        if not self.addr_decode.is_register_strobe_used(node):
+            return
+        p = IndexedPath(self.addr_decode.top_node, node)
+        p.path = f"decoded_reg_strb_{p.path}"
         # Use IndexedPath to get ALL nested array dimensions
         full_path = IndexedPath(self.addr_decode.top_node, node)
         array_dimensions = full_path.array_dimensions
@@ -415,7 +440,7 @@ class DecodeLogicGenerator(RDLForLoopGenerator):
         accesswidth = node.get_property("accesswidth")
 
         if regwidth == accesswidth:
-            p = self.addr_decode.get_access_strobe(node)
+            p = self.addr_decode.access_strobe_path(node)
             if len(self._array_stride_stack):
                 self.add_content(f"next_cpuif_addr = {self._get_address_str(node)};")
                 addr_match = f"cpuif_req_masked & (cpuif_addr == next_cpuif_addr[{self.addr_decode.exp.ds.addr_width-1}:0])"
@@ -438,11 +463,12 @@ class DecodeLogicGenerator(RDLForLoopGenerator):
             else:
                 raise RuntimeError("Register must be readable and/or writable")
 
-            if len(self._array_stride_stack):
-                s = f"{p.path}{p.index_str} = {rhs};"
-            else:
-                s = f"{p.path} = {rhs};"
-            self.add_content(s)
+            if self.addr_decode.is_register_strobe_used(node):
+                if len(self._array_stride_stack):
+                    s = f"{p.path}{p.index_str} = {rhs};"
+                else:
+                    s = f"{p.path} = {rhs};"
+                self.add_content(s)
 
             # Also assign is_valid_addr when err_if_bad_rw is set so that it can be used to catch
             # invalid RW accesses on existing registers only.
@@ -466,7 +492,7 @@ class DecodeLogicGenerator(RDLForLoopGenerator):
             n_subwords = regwidth // accesswidth
             subword_stride = accesswidth // 8
             for i in range(n_subwords):
-                p = self.addr_decode.get_access_strobe(node)
+                p = self.addr_decode.access_strobe_path(node)
                 if len(self._array_stride_stack):
                     addr_expr = self._get_address_str(
                         node, subword_offset=(i * subword_stride)
@@ -475,11 +501,12 @@ class DecodeLogicGenerator(RDLForLoopGenerator):
                     rhs = f"cpuif_req_masked & (cpuif_addr == next_cpuif_addr[{self.addr_decode.exp.ds.addr_width-1}:0])"
                 else:
                     rhs = f"cpuif_req_masked & (cpuif_addr == {self._get_address_str(node, subword_offset=(i*subword_stride))})"
-                if 0 == len(p.index):
-                    s = f"{p.path}[{i}] = {rhs};"
-                else:
-                    s = f"{p.path}{p.index_str}[{i}] = {rhs};"
-                self.add_content(s)
+                if self.addr_decode.is_register_strobe_used(node):
+                    if 0 == len(p.index):
+                        s = f"{p.path}[{i}] = {rhs};"
+                    else:
+                        s = f"{p.path}{p.index_str}[{i}] = {rhs};"
+                    self.add_content(s)
 
                 # Also assign is_valid_addr when err_if_bad_rw is set so that it can be used to catch
                 # invalid RW accesses on existing registers only.

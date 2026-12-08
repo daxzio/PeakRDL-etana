@@ -194,6 +194,24 @@ class RegblockExporter:
         # before any other templates are rendered
         readback_implementation = self.readback.get_implementation()
 
+        # Warm up field/write/read buffering so address-decode strobes are known
+        # before declarations and decode logic are rendered.
+        self.field_logic.get_declarations()
+        self.field_logic.get_implementation()
+        if self.ds.has_buffered_write_regs:
+            self.write_buffering.get_implementation()
+        if self.ds.has_buffered_read_regs:
+            self.read_buffering.get_implementation()
+        if self.ds.has_cdc_regs:
+            self.cdc.get_implementation()
+
+        addr_decode_comb = self.address_decode.get_implementation()
+        self.ds.addr_decode_has_comb_block = bool(addr_decode_comb) or (
+            self.ds.has_external_addressable
+            or self.ds.err_if_bad_addr
+            or self.ds.err_if_bad_rw
+        )
+
         # Build Jinja template context
         context = {
             "cpuif": self.cpuif,
@@ -349,6 +367,13 @@ class DesignState:
 
         self.has_paritycheck = False
         self.has_cdc_regs = False
+
+        self.needs_decoded_wr_datapath = False
+        self.addr_decode_has_comb_block = False
+        self.addr_decode_uses_next_cpuif_addr = False
+        self.cpuif_wr_bits_used: set[int] = set()
+        self.cpuif_wr_uses_full_bus = False
+        self.cpuif_wr_unused_bits: list[int] = []
         self.cdc_domains: OrderedDict[str, Any] = OrderedDict()
         self.cdc_clock_signals: OrderedDict[str, SignalNode] = OrderedDict()
         self.cdc_foreign_clock_paths: set[str] = set()
@@ -392,6 +417,13 @@ class DesignState:
             relevant_addr_width = self.addr_width - unused_low_addr_bits
             if relevant_addr_width < 2:
                 self.retime_read_fanin = False
+
+        if self.needs_decoded_wr_datapath and not self.cpuif_wr_uses_full_bus:
+            self.cpuif_wr_unused_bits = [
+                b
+                for b in range(self.cpuif_data_width)
+                if b not in self.cpuif_wr_bits_used
+            ]
 
     @property
     def min_read_latency(self) -> int:
