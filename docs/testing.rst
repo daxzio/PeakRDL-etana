@@ -23,7 +23,7 @@ The test suite validates:
 Test Modes
 ----------
 
-Tests can run in three different modes:
+Tests can run in four different modes:
 
 Etana Mode (Default)
 ^^^^^^^^^^^^^^^^^^^^
@@ -45,6 +45,24 @@ Tests against PeakRDL-regblock reference implementation using Verilator:
     make clean regblock sim COCOTB_REV=1.9.2 REGBLOCK=1
 
 This validates that etana produces functionally equivalent RTL to the upstream project.
+
+Struct Wrapper Mode
+^^^^^^^^^^^^^^^^^^^
+
+Tests the reintroduced **struct top level** (``--struct-wrapper``). The struct top is a wrapper
+around the same flat core, and the ``regblock_wrapper`` flattens it back for the cocotb
+testbenches, so every test runs the full flat → struct → wrapper path:
+
+.. code-block:: bash
+
+    # Generate the struct top, then run on Verilator
+    make clean struct sim SIM=verilator STRUCT=1 CPUIF=ahblite
+
+    # Or on xezim
+    make clean struct sim SIM=xezim STRUCT=1 CPUIF=apb4
+
+This mirrors ``REGBLOCK=1`` but uses PeakRDL-etana RTL throughout. See
+:ref:`struct-top-level` for the generated file layout.
 
 VHDL Mode
 ^^^^^^^^^
@@ -345,7 +363,7 @@ GitHub Actions workflows validate all tests across:
 * **Python versions:** 3.10, 3.11, 3.12, 3.13
 * **Simulators:** Icarus Verilog, Verilator
 * **Cocotb version:** 1.9.2
-* **Test modes:** Etana, Regblock reference
+* **Test modes:** Etana, Regblock reference, Struct wrapper (Verilator and xezim)
 
 Workflows run on:
 

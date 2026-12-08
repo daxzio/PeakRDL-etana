@@ -7,11 +7,13 @@
 
 **A SystemVerilog register block generator with flattened signal interface**
 
-PeakRDL-etana is a powerful register block generator that creates SystemVerilog modules from SystemRDL register descriptions. It features a **flattened signal architecture** that provides individual signal ports for each hardware interface signal, making integration straightforward in various design flows.
+PeakRDL-etana is a powerful register block generator that creates SystemVerilog modules from SystemRDL register descriptions. Its core output is a **flattened signal architecture** that provides individual signal ports for each hardware interface signal, making integration straightforward in various design flows.
+
+PeakRDL-etana also reintroduces the ability to generate a **SystemVerilog struct-based top level** (the style that upstream `peakrdl-regblock` produces). The struct top is *not* a separate register block — it is a thin **wrapper around the same Icarus-safe flat core**, so the two views of a design are bit-for-bit equivalent. See [Struct top level](#struct-top-level) below.
 
 ## Signal Interface Architecture
 
-PeakRDL-etana uses a flattened signal interface approach instead of SystemVerilog structs:
+The flat core is the foundation of every etana design. PeakRDL-etana uses a flattened signal interface approach instead of SystemVerilog structs:
 
 ```systemverilog
 // Generated interface with individual signals
@@ -25,16 +27,50 @@ assign my_signal = hwif_in_my_reg_my_field;
 assign hwif_out_my_reg_my_field_ready = processing_complete;
 ```
 
-Optional **struct wrapper** output (`--struct-wrapper`) adds a peakrdl-regblock-compatible top module
-(`<module>.sv` + `<module>_pkg.sv`) that wraps the unchanged flat core (`<module>_flat.sv`). Use
-`--struct-wrapper-cpuif intf` for SystemVerilog interface CPU ports (user-supplied `hdl-src`
-definitions, as with regblock), or `flat` to keep flattened bus signals on the wrapper.
-
 This approach eliminates the need for complex struct hierarchies and provides:
 - **Direct signal access** - No struct dereferencing required
 - **Tool compatibility** - Works with all synthesis and simulation tools
 - **Clear naming** - Hierarchical signal names maintain organization
 - **Easy integration** - Simple wire connections in parent modules
+
+## Struct Top Level
+
+The original `peakrdl-regblock` presented the hardware interface as SystemVerilog structs
+(`hwif_in.reg.field`, `hwif_out.reg.field`). Etana originally dropped that in favour of flattened
+signals, but the struct-based top level is now **reintroduced as an opt-in wrapper** — not as a
+second, independently generated design.
+
+With `--struct-wrapper`, etana emits a `peakrdl-regblock`-compatible top module that *instantiates
+the unchanged flat core*, so you get the struct interface back without giving up the tool
+compatibility of the flat core:
+
+```
+<module>_flat.sv    The flat core (unpacked arrays; Icarus Verilog-safe). This is the
+                    register block. Every design, struct or not, is this module.
+<module>.sv         Struct top level: wraps <module>_flat.sv behind hwif_in / hwif_out
+                    struct ports (types from <module>_pkg.sv).
+<module>_pkg.sv     SystemVerilog package defining the hwif_in_t / hwif_out_t structs.
+<module>_wrapper.sv Flattening wrapper for cocotb testbenches (presents the flat
+                    signal interface on top of the struct top).
+```
+
+```bash
+# Flattened top level (default)
+peakrdl etana my_registers.rdl -o out/
+
+# Struct top level — a wrapper around the same Icarus-safe flat core
+peakrdl etana my_registers.rdl -o out/ --struct-wrapper
+
+# Struct top level with SystemVerilog interface CPU ports (user-supplied hdl-src defs)
+peakrdl etana my_registers.rdl -o out/ --struct-wrapper --struct-wrapper-cpuif intf
+
+# Struct top level with flattened CPU bus signals on the wrapper
+peakrdl etana my_registers.rdl -o out/ --struct-wrapper --struct-wrapper-cpuif flat
+```
+
+Use `--struct-wrapper-cpuif intf` for SystemVerilog interface CPU ports (user-supplied `hdl-src`
+definitions, as with regblock), or `flat` to keep flattened bus signals on the wrapper. The struct
+top and the flat core are functionally identical — only the hardware-interface port style differs.
 
 ### Array Signal Format
 
@@ -51,6 +87,7 @@ This format is used instead of packed arrays (`[7:0][31:0]`) due to limitations 
 ## Features
 
 - **Flattened signal interface** - Individual ports for clean integration
+- **Struct top level (opt-in)** - `--struct-wrapper` reintroduces a regblock-compatible struct top as a wrapper around the flat core (see [Struct top level](#struct-top-level))
 - **Full SystemRDL 2.0 support** - Complete standard compliance
 - **Multiple CPU interfaces** - AMBA APB, AHB, AXI4-Lite, Avalon, OBI, Wishbone, Passthrough, and more
 - **CDC registers** - `cdc_clk` storage in another clock domain, with a toggle handshake in the generated module. See `docs/udps/cdc.rst`.
@@ -171,6 +208,10 @@ module my_block (
 ### CPU Interface
 - `--cpuif <interface>` - Select CPU interface (apb3, apb4, ahb-flat, axi4-lite, avalon-mm, etc.)
 
+### Struct Top Level
+- `--struct-wrapper` - Reintroduce a regblock-compatible SystemVerilog struct top level as a wrapper around the flat core (see [Struct top level](#struct-top-level)).
+- `--struct-wrapper-cpuif {intf|flat}` - CPU port style on the struct top: `intf` for SystemVerilog interface ports (user-supplied `hdl-src` definitions), `flat` for flattened bus signals (default: `intf`).
+
 ### Hardware Interface Customization
 - `--in-str <prefix>` - Customize input signal prefix (default: `hwif_in`)
 - `--out-str <prefix>` - Customize output signal prefix (default: `hwif_out`)
@@ -247,10 +288,16 @@ This project is licensed under the LGPL-3.0 license. See the LICENSE file for de
 
 ## Project Origins
 
-PeakRDL-etana is derived from [PeakRDL-regblock](https://github.com/SystemRDL/PeakRDL-regblock) v0.22.0 (December 2024), with applicable logic fixes through v1.3.1 (`ed07496`). The key innovation is the replacement of SystemVerilog struct-based interfaces with individual flattened signals. CDC registers (`cdc_clk`) are etana-only; see `docs/udps/cdc.rst` and the Unreleased section of `CHANGELOG.md`.
+PeakRDL-etana is derived from [PeakRDL-regblock](https://github.com/SystemRDL/PeakRDL-regblock) v0.22.0 (December 2024), with applicable logic fixes through v1.3.1 (`ed07496`). The key innovation is the replacement of SystemVerilog struct-based interfaces with individual flattened signals, so the flat core stays portable to Icarus Verilog and every other tool. Because teams still rely on the struct interface, `--struct-wrapper` reintroduces the struct-based top level as a thin wrapper around that same flat core. CDC registers (`cdc_clk`) are etana-only; see `docs/udps/cdc.rst` and the Unreleased section of `CHANGELOG.md`.
 
 **Why the flattened interface approach?**
 - **Broader tool support** - Some synthesis and simulation tools have limitations with complex structs
+- **Icarus Verilog compatibility** - The flat core uses unpacked arrays, which Icarus can elaborate
 - **Simplified integration** - Direct signal connections without struct knowledge
 - **Legacy compatibility** - Easier integration with existing designs expecting individual signals
 - **Debugging clarity** - Individual signals are easier to trace and debug
+
+**Why reintroduce the struct top level as a wrapper?**
+- **Backward compatibility** - Existing `peakrdl-regblock` integrators can keep their struct-based testbenches and glue
+- **One source of truth** - The struct top is a wrapper, not a second implementation, so flattened and struct views can never diverge
+- **Best of both worlds** - Struct ergonomics where you want them, Icarus-safe flat core underneath

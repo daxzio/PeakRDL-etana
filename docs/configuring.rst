@@ -70,10 +70,36 @@ CPU Interface Selection
     * ``passthrough`` - Direct internal protocol passthrough
 
     .. note::
-        PeakRDL-etana **only supports flattened signal interfaces**. This is the key
+        PeakRDL-etana generates a **flattened signal interface**. This is the key
         architectural difference from PeakRDL-regblock. All ``-flat`` variants use
         individual signal ports (e.g., ``s_apb_psel``, ``s_apb_pready``) instead of
-        SystemVerilog interface types.
+        SystemVerilog interface types. A regblock-compatible **struct top level** is
+        available as an opt-in wrapper via ``--struct-wrapper``; see :ref:`struct-top-level`.
+
+Struct Top Level
+----------------
+
+.. option:: --struct-wrapper
+
+    Reintroduce a ``peakrdl-regblock``-compatible SystemVerilog struct top level as a
+    **wrapper around the flat core**. The struct top instantiates ``<module>_flat.sv``
+    behind ``hwif_in`` / ``hwif_out`` struct ports, so the struct and flattened views of
+    a design are functionally identical.
+
+    This emits four files: ``<module>_flat.sv`` (the flat core), ``<module>.sv`` (the
+    struct top), ``<module>_pkg.sv`` (the struct type definitions), and
+    ``<module>_wrapper.sv`` (a flattening wrapper used by the cocotb testbenches).
+
+    See :ref:`struct-top-level` for the generated file layout.
+
+.. option:: --struct-wrapper-cpuif {intf|flat}
+
+    Select the CPU port style on the struct top level (used with ``--struct-wrapper``).
+
+    * ``intf`` — SystemVerilog interface CPU ports, using your user-supplied ``hdl-src``
+      definitions (as upstream regblock does). This is the default.
+    * ``flat`` — keep flattened CPU bus signals (e.g. ``s_apb_psel``, ``s_apb_pready``)
+      on the struct top instead of interface ports.
 
 Hardware Interface Customization
 ---------------------------------

@@ -187,12 +187,14 @@ This release focuses on developer experience improvements:
 
 ### Unreleased Highlights
 
-This update adds CDC registers and continues the test and compatibility work:
+This update adds CDC registers, reintroduces the struct top level, and continues the test and
+compatibility work:
 
 1. **CDC registers**: ``cdc_clk`` storage, ``--sync-cell``, and ``--test-mode`` (see ``docs/udps/cdc.rst``)
-2. **Enhanced Testing**: Comprehensive CPU interface error response validation
-3. **Better Compatibility**: Version-agnostic wrapper generator works with any peakrdl-regblock version
-4. **Passthrough Fixed**: External component support now works correctly
+2. **Struct top level reintroduced**: ``--struct-wrapper`` brings back the regblock-style SystemVerilog struct interface as a wrapper around the Icarus-safe flat core
+3. **Enhanced Testing**: Comprehensive CPU interface error response validation
+4. **Better Compatibility**: Version-agnostic wrapper generator works with any peakrdl-regblock version
+5. **Passthrough Fixed**: External component support now works correctly
 
 ---
 

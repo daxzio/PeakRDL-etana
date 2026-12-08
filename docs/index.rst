@@ -5,10 +5,15 @@ PeakRDL-etana is a specialized fork of PeakRDL-regblock that implements a **flat
 This free and open-source control & status register (CSR) compiler translates your SystemRDL register
 description into synthesizable SystemVerilog RTL with individual signal ports instead of SystemVerilog structs.
 
+The struct-based top level is **reintroduced as an opt-in wrapper**: ``--struct-wrapper`` emits a
+``peakrdl-regblock``-compatible struct top that instantiates the *same* Icarus-safe flat core, so the
+struct view and the flattened view are functionally identical. See :ref:`struct-top-level`.
+
 **Key Differences from Original PeakRDL-regblock:**
 
 * **Flattened signal interface** - Individual ports (``hwif_in_reg_field``) instead of struct members (``hwif_in.reg.field``)
 * **Enhanced compatibility** - Works with all synthesis tools and design flows
+* **Icarus Verilog compatibility** - The flat core uses unpacked arrays, which Icarus can elaborate
 * **Direct connectivity** - No struct unpacking required
 * **Improved debugging** - Individual signals easier to trace in waveforms
 
@@ -27,8 +32,10 @@ description into synthesizable SystemVerilog RTL with individual signal ports in
 
 .. warning::
 
-    This is a specialized fork with flattened signal architecture. For the original
-    struct-based implementation, see `PeakRDL-regblock <https://github.com/SystemRDL/PeakRDL-regblock>`_.
+    This is a specialized fork with a flattened signal architecture. The original
+    struct-based interface is available again via ``--struct-wrapper``, which wraps
+    the flat core rather than generating a separate struct-based design. For the
+    upstream project this fork derives from, see `PeakRDL-regblock <https://github.com/SystemRDL/PeakRDL-regblock>`_.
 
 Upstream Sync Status
 --------------------

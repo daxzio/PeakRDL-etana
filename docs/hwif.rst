@@ -8,8 +8,48 @@ This flattened approach has the following benefits:
 * **No struct dependencies** - Easier integration with tools that don't support SystemVerilog structs
 * **Clear signal naming** - Each signal has a self-descriptive hierarchical name
 * **Tool compatibility** - Works with all synthesis and simulation tools
+* **Icarus Verilog compatibility** - The flat core uses unpacked arrays, which Icarus can elaborate
 * **Direct connectivity** - Signals can be connected directly without struct unpacking
 * **Simplified debugging** - Individual signals are easier to trace in waveforms
+
+.. _struct-top-level:
+
+Struct Top Level
+^^^^^^^^^^^^^^^^
+
+The upstream ``peakrdl-regblock`` project presented the hardware interface as SystemVerilog
+structs (``hwif_in.reg.field``). Etana originally dropped the struct interface in favour of
+flattened signals, but the struct-based top level is now **reintroduced as an opt-in wrapper** —
+not as a second, independently generated register block.
+
+With ``--struct-wrapper``, etana emits a struct top module that *instantiates the unchanged flat
+core*, so the two views of a design are functionally identical and can never diverge:
+
+* ``<module>_flat.sv`` — the flat core (unpacked arrays, Icarus Verilog-safe). This is the actual
+  register block; every design, struct or flattened, is this module.
+* ``<module>.sv`` — the struct top level, which wraps ``<module>_flat.sv`` behind ``hwif_in`` /
+  ``hwif_out`` struct ports.
+* ``<module>_pkg.sv`` — the SystemVerilog package defining the ``hwif_in_t`` / ``hwif_out_t`` types.
+* ``<module>_wrapper.sv`` — a flattening wrapper used by the cocotb testbenches to drive the struct
+  top through individual signals.
+
+.. code-block:: bash
+
+    # Flattened top level (default)
+    peakrdl etana my_registers.rdl -o out/
+
+    # Struct top level — a wrapper around the same Icarus-safe flat core
+    peakrdl etana my_registers.rdl -o out/ --struct-wrapper
+
+    # Struct top level with SystemVerilog interface CPU ports (user-supplied hdl-src defs)
+    peakrdl etana my_registers.rdl -o out/ --struct-wrapper --struct-wrapper-cpuif intf
+
+    # Struct top level with flattened CPU bus signals on the wrapper
+    peakrdl etana my_registers.rdl -o out/ --struct-wrapper --struct-wrapper-cpuif flat
+
+Use ``--struct-wrapper-cpuif intf`` (the default) for SystemVerilog interface CPU ports, as
+upstream regblock does; use ``--struct-wrapper-cpuif flat`` to keep flattened bus signals on the
+struct top. See :ref:`peakrdl_cfg` for the full option reference.
 
 Signal Naming Convention
 ^^^^^^^^^^^^^^^^^^^^^^^^^
