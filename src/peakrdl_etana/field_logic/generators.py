@@ -297,6 +297,13 @@ class FieldLogicGenerator(RDLForLoopGenerator):
                 else:
                     self.add_content(f"assign {field_input} = {reg_input}[{low}];")
 
+            covered = {b for f in hw_writable_fields for b in range(f.low, f.high + 1)}
+            max_bit = max(f.high for f in hw_writable_fields)
+            gaps = [b for b in range(max_bit + 1) if b not in covered]
+            if gaps:
+                refs = ", ".join(f"{reg_input}[{b}]" for b in gaps)
+                self.add_content(f"wire unused_{p.path}_pins = &{{1'b0, {refs}}};")
+
         if hw_readable_fields:
             # Combine field outputs into register output vector
             # Manually construct the register output identifier

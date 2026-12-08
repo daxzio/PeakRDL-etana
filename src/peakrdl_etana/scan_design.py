@@ -1,10 +1,10 @@
 from typing import TYPE_CHECKING
 
-from systemrdl.node import MemNode, RegNode, SignalNode
+from systemrdl.node import AddrmapNode, MemNode, RegfileNode, RegNode, SignalNode
 from systemrdl.walker import RDLListener, RDLWalker, WalkerAction
 
 if TYPE_CHECKING:
-    from systemrdl.node import AddressableNode, AddrmapNode, FieldNode, Node
+    from systemrdl.node import AddressableNode, FieldNode, Node
 
     from .exporter import DesignState
 
@@ -66,6 +66,9 @@ class DesignScanner(RDLListener):
         from .cdc.scanner import CdcScanner
 
         CdcScanner(self.ds).do_scan()
+        if self.ds.has_cdc_regs:
+            self.ds.needs_decoded_wr_datapath = True
+            self.ds.cpuif_wr_uses_full_bus = True
 
     def enter_Component(self, node: "Node") -> WalkerAction | None:
         from .utils import external_policy
@@ -102,6 +105,21 @@ class DesignScanner(RDLListener):
                 "early_external_read", default=False
             ):
                 self.ds.has_early_external_read = True
+            from .utils import has_sw_writable_descendants
+
+            writable_ext = False
+            if isinstance(node, RegNode):
+                writable_ext = node.has_sw_writable
+            elif isinstance(node, MemNode):
+                writable_ext = node.is_sw_writable
+            elif isinstance(node, (RegfileNode, AddrmapNode)):
+                writable_ext = has_sw_writable_descendants(node)
+            if writable_ext:
+                self.ds.needs_decoded_wr_datapath = True
+                self.ds.cpuif_wr_uses_full_bus = True
+
+        if node != self.top_node and node.array_dimensions:
+            self.ds.addr_decode_uses_next_cpuif_addr = True
 
     def enter_Reg(self, node: "RegNode") -> None:
         # The CPUIF's bus width is sized according to the largest accesswidth in the design
@@ -117,6 +135,8 @@ class DesignScanner(RDLListener):
             and not is_cdc_reg(node)
         ):
             self.ds.has_buffered_write_regs = True
+            self.ds.needs_decoded_wr_datapath = True
+            self.ds.cpuif_wr_uses_full_bus = True
         if (
             node.get_property("buffer_reads")
             and not node.external
@@ -130,8 +150,19 @@ class DesignScanner(RDLListener):
             self.ds.in_hier_signal_paths.add(path)
 
     def enter_Field(self, node: "FieldNode") -> None:
-        if node.is_sw_writable and (node.msb < node.lsb):
-            self.ds.has_writable_msb0_fields = True
+        from .cdc.util import is_cdc_reg
+        from .utils import external_policy
+
+        policy = external_policy(self.ds)
+        if node.is_sw_writable:
+            if node.msb < node.lsb:
+                self.ds.has_writable_msb0_fields = True
+            reg = node.parent
+            if not (reg.external and policy.is_external(reg)) and not is_cdc_reg(reg):
+                self.ds.needs_decoded_wr_datapath = True
+                accesswidth = reg.get_property("accesswidth")
+                for b in range(node.low, node.high + 1):
+                    self.ds.cpuif_wr_bits_used.add(b % accesswidth)
 
         if node.get_property("paritycheck") and node.implements_storage:
             self.ds.has_paritycheck = True

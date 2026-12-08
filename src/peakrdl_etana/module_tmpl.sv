@@ -45,8 +45,10 @@ module {{ds.module_name}}
     logic cpuif_req;
     logic cpuif_req_is_wr;
     logic [{{cpuif.addr_width-1}}:0] cpuif_addr;
+{%- if ds.needs_decoded_wr_datapath %}
     logic [{{cpuif.data_width-1}}:0] cpuif_wr_data;
     logic [{{cpuif.data_width-1}}:0] cpuif_wr_biten;
+{%- endif %}
     logic cpuif_req_stall_wr;
     logic cpuif_req_stall_rd;
 
@@ -162,15 +164,15 @@ module {{ds.module_name}}
 {% endif %}
     logic decoded_req;
     logic decoded_req_is_wr;
-    /* verilator lint_off UNUSEDSIGNAL */
+{%- if ds.needs_decoded_wr_datapath %}
     logic [{{cpuif.data_width-1}}:0] decoded_wr_data;
     logic [{{cpuif.data_width-1}}:0] decoded_wr_biten;
-    /* verilator lint_on UNUSEDSIGNAL */
+{%- endif %}
 
     always @(*) begin
-        /* verilator lint_off UNUSEDSIGNAL */
+{%- if ds.addr_decode_uses_next_cpuif_addr %}
         logic [{{cpuif.addr_width-1}}:0] next_cpuif_addr;
-        /* verilator lint_on UNUSEDSIGNAL */
+{%- endif %}
     {%- if ds.has_external_addressable or ds.err_if_bad_addr or ds.err_if_bad_rw %}
         {%- if ds.has_external_addressable %}
         logic is_external;
@@ -223,9 +225,14 @@ module {{ds.module_name}}
 {% endif %}
     assign decoded_req = cpuif_req_masked;
     assign decoded_req_is_wr = cpuif_req_is_wr;
+{%- if ds.needs_decoded_wr_datapath %}
     assign decoded_wr_data = cpuif_wr_data;
     assign decoded_wr_biten = cpuif_wr_biten;
-{% if ds.has_writable_msb0_fields %}
+{%- if ds.cpuif_wr_unused_bits %}
+    wire unused_decoded_wr_pins = &{1'b0, {%- for b in ds.cpuif_wr_unused_bits %}decoded_wr_data[{{b}}], decoded_wr_biten[{{b}}]{%- if not loop.last %}, {%- endif %}{%- endfor %}};
+{%- endif %}
+{%- endif %}
+{% if ds.needs_decoded_wr_datapath and ds.has_writable_msb0_fields %}
     // bitswap for use by fields with msb0 ordering
     logic [{{cpuif.data_width-1}}:0] decoded_wr_data_bswap;
     logic [{{cpuif.data_width-1}}:0] decoded_wr_biten_bswap;
@@ -339,6 +346,7 @@ module {{ds.module_name}}
 //--------------------------------------------------------------------------
 // Readback
 //--------------------------------------------------------------------------
+{%- if ds.has_external_addressable %}
     logic readback_external_rd_ack;
 {%- if ext_read_acks.has_external_read() %}
     logic readback_external_rd_ack_c;
@@ -364,6 +372,7 @@ module {{ds.module_name}}
     {%- endif %}
 {%- else %}
     assign readback_external_rd_ack = 0;
+{%- endif %}
 {%- endif %}
 
     logic readback_external_rd_err;

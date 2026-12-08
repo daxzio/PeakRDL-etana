@@ -8,7 +8,9 @@ always_ff {{get_always_ff_event(cpuif.reset)}} begin
         cpuif_req <= '0;
         cpuif_req_is_wr <= '0;
         cpuif_addr <= '0;
+{%- if ds.needs_decoded_wr_datapath %}
         cpuif_wr_data <= '0;
+{%- endif %}
     end else begin
         if(~is_active) begin
             if({{cpuif.signal("psel")}}) begin
@@ -20,7 +22,9 @@ always_ff {{get_always_ff_event(cpuif.reset)}} begin
                 {%- else %}
                 cpuif_addr <= { {{-cpuif.signal("paddr")}}[{{cpuif.addr_width-1}}:{{clog2(cpuif.data_width_bytes)}}], {{clog2(cpuif.data_width_bytes)}}'b0};
                 {%- endif %}
+{%- if ds.needs_decoded_wr_datapath %}
                 cpuif_wr_data <= {{cpuif.signal("pwdata")}};
+{%- endif %}
             end
         end else begin
             cpuif_req <= '0;
@@ -30,7 +34,11 @@ always_ff {{get_always_ff_event(cpuif.reset)}} begin
         end
     end
 end
+{%- if ds.needs_decoded_wr_datapath %}
 assign cpuif_wr_biten = '1;
+{%- else %}
+wire unused_apb3_write_pins = &{1'b0, {{cpuif.signal("pwdata")}}};
+{%- endif %}
 
 // Response
 assign {{cpuif.signal("pready")}} = cpuif_rd_ack | cpuif_wr_ack;
