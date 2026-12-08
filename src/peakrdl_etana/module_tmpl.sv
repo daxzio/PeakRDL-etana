@@ -45,10 +45,8 @@ module {{ds.module_name}}
     logic cpuif_req;
     logic cpuif_req_is_wr;
     logic [{{cpuif.addr_width-1}}:0] cpuif_addr;
-{%- if ds.needs_decoded_wr_datapath %}
     logic [{{cpuif.data_width-1}}:0] cpuif_wr_data;
     logic [{{cpuif.data_width-1}}:0] cpuif_wr_biten;
-{%- endif %}
     logic cpuif_req_stall_wr;
     logic cpuif_req_stall_rd;
 
@@ -60,6 +58,9 @@ module {{ds.module_name}}
     logic cpuif_wr_err;
 
     {{cpuif.get_implementation()|indent}}
+{%- if not ds.needs_decoded_wr_datapath %}
+    wire unused_cpuif_wr_pins = &{1'b0, cpuif_wr_data, cpuif_wr_biten};
+{%- endif %}
 
 {%- if ds.has_early_external_read %}
     // Early (SETUP-phase) request channel.  Un-registered view of the CPUIF

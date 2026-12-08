@@ -52,14 +52,12 @@ class AddressDecode:
     def get_strobe_logic(self) -> str:
         logic_gen = DecodeStrbGenerator(self)
         s = logic_gen.get_logic(self.top_node)
-        assert s is not None  # guaranteed to have at least one reg
-        return s
+        return s if s is not None else ""
 
     def get_implementation(self) -> str:
         gen = DecodeLogicGenerator(self)
         s = gen.get_content(self.top_node)
-        assert s is not None
-        return s
+        return s if s is not None else ""
 
     def get_access_strobe(
         self, node: RegNode | FieldNode, reduce_substrobes: bool = True

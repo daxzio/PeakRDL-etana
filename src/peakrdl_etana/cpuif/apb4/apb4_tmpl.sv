@@ -50,3 +50,7 @@ wire unused_apb4_pins = &{1'b0, {{cpuif.signal("penable")}}, {{cpuif.signal("ppr
 {%- else %}
 wire unused_apb4_pins = &{1'b0, {{cpuif.signal("penable")}}, {{cpuif.signal("pprot")}}{%- if not ds.needs_decoded_wr_datapath %}, {{cpuif.signal("pwdata")}}{%- endif %}};
 {%- endif %}
+{%- if not ds.needs_decoded_wr_datapath %}
+assign cpuif_wr_data = '0;
+assign cpuif_wr_biten = '0;
+{%- endif %}

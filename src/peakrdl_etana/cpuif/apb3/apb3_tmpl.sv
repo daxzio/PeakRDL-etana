@@ -37,6 +37,8 @@ end
 {%- if ds.needs_decoded_wr_datapath %}
 assign cpuif_wr_biten = '1;
 {%- else %}
+assign cpuif_wr_data = '0;
+assign cpuif_wr_biten = '0;
 wire unused_apb3_write_pins = &{1'b0, {{cpuif.signal("pwdata")}}};
 {%- endif %}
 
