@@ -4,7 +4,7 @@ Configuring PeakRDL-etana
 =========================
 
 If using the `PeakRDL command line tool <https://peakrdl.readthedocs.io/>`_,
-some aspects of the ``regblock`` command have additional configuration options
+some aspects of the ``etana`` exporter have additional configuration options
 available via the PeakRDL TOML file.
 
 All regblock-specific options are defined under the ``[regblock]`` TOML heading.
@@ -62,6 +62,7 @@ CPU Interface Selection
 
     * ``apb3-flat`` - AMBA APB3 interface (flattened signals)
     * ``apb4-flat`` - AMBA APB4 interface (flattened signals) **[default]**
+    * ``ahblite-flat`` - AMBA AHB-Lite interface (flattened signals)
     * ``ahb-flat`` - AMBA AHB interface (flattened signals, shared bus stall support)
     * ``axi4-lite-flat`` - AMBA AXI4-Lite interface (flattened signals)
     * ``avalon-mm-flat`` - Avalon Memory-Mapped interface (flattened signals)
@@ -160,10 +161,15 @@ Behavior, the synchronizer cell ports, and scan-test rules are in :ref:`cdc`.
 Pipeline Optimization
 ---------------------
 
+.. option:: --rt-read-fanin
+
+    Insert a retiming stage in the readback mux tree. Useful when many readable
+    registers create a large combinational OR-reduction before the CPU interface.
+
 .. option:: --rt-read-response
 
-    Enable additional retiming stage between readback fan-in and CPU interface.
-    This can improve timing for high-speed designs.
+    Enable an additional retiming register between readback fan-in and the CPU
+    interface response path. This can improve timing for high-speed designs.
 
 .. option:: --rt-external <targets>
 
@@ -297,6 +303,33 @@ Error Response Configuration
 
 Advanced Options
 ----------------
+
+.. option:: --module-name <name>
+
+    Override the SystemVerilog module name for the generated register block.
+
+.. option:: --package-name <name>
+
+    Override the SystemVerilog package name when ``--struct-wrapper`` is used.
+
+.. option:: --type-style {lexical|hier}
+
+    Choose how flattened hardware interface signal names are formed. ``lexical``
+    reuses names where hierarchical content matches; ``hier`` uses full hierarchical
+    paths. Default is ``lexical``.
+
+.. option:: --addr-width <n>
+
+    Override the CPU interface address width. By default, width is sized from the
+    register map (and at least one byte-lane bit).
+
+.. option:: --hwif-report
+
+    Write hardware-interface mapping reports (``.rpt`` and ``.csv``) alongside the RTL.
+
+.. option:: --generate-template
+
+    Emit ``{module}_example.sv`` with a minimal instantiation example.
 
 .. option:: --allow-wide-field-subwords
 

@@ -358,12 +358,12 @@ Each test follows this structure:
 Continuous Integration
 ----------------------
 
-GitHub Actions workflows validate all tests across:
+GitHub Actions workflows validate tests across:
 
-* **Python versions:** 3.10, 3.11, 3.12, 3.13
-* **Simulators:** Icarus Verilog, Verilator
-* **Cocotb version:** 1.9.2
-* **Test modes:** Etana, Regblock reference, Struct wrapper (Verilator and xezim)
+* **Python versions:** 3.10–3.13 on Icarus; 3.13 on Verilator, xezim, VHDL, and Yosys jobs
+* **Simulators:** Icarus Verilog, Verilator, xezim (where enabled)
+* **Synthesis:** Yosys (``Synthesize PeakRDL Etana`` workflow)
+* **Test modes:** Etana (default), Regblock reference (``REGBLOCK=1``), Struct wrapper (``STRUCT=1``)
 
 Workflows run on:
 

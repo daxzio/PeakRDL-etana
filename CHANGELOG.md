@@ -72,6 +72,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ``$VERILATOR``/``PATH``.
 
 ### Fixed
+- **Verilator-friendly generated RTL**: Omit unused decode strobes and internal write
+  datapath nets on read-only designs; tie off required-but-unread CPUIF inputs with
+  ``unused*`` nets; skip empty address-decode ``always @(*)`` blocks (``ALWNEVER`` on
+  minimal maps such as ``tests/test_simple``).
 - **Struct wrapper AHB CI**: ``generate_wrapper.py`` resolved interface RTL only
   from installed packages, so a wheel install (as in CI) could not find
   ``ahb_intf.sv``/``ahblite_intf.sv`` and every AHB struct test aborted. It now

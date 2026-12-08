@@ -1,5 +1,5 @@
 [![Documentation Status](https://readthedocs.org/projects/peakrdl-etana/badge/?version=latest)](http://peakrdl-etana.readthedocs.io)
-[![build](https://github.com/daxzio/PeakRDL-etana/workflows/build/badge.svg)](https://github.com/daxzio/PeakRDL-etana/actions?query=workflow%3Abuild+branch%3Amain)
+[![Test PeakRDL Etana verilator](https://github.com/daxzio/PeakRDL-etana/actions/workflows/test_etana_verilator.yml/badge.svg)](https://github.com/daxzio/PeakRDL-etana/actions/workflows/test_etana_verilator.yml)
 [![Coverage Status](https://coveralls.io/repos/github/daxzio/PeakRDL-etana/badge.svg?branch=main)](https://coveralls.io/github/daxzio/PeakRDL-etana?branch=main)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/peakrdl-etana.svg)](https://pypi.org/project/peakrdl-etana)
 
@@ -29,7 +29,7 @@ assign hwif_out_my_reg_my_field_ready = processing_complete;
 
 This approach eliminates the need for complex struct hierarchies and provides:
 - **Direct signal access** - No struct dereferencing required
-- **Tool compatibility** - Works with all synthesis and simulation tools
+- **Tool compatibility** - Works with synthesis and simulation tools; generated RTL omits unused decode logic and avoids common Verilator ``-Wall`` noise (e.g. dead strobes on read-only blocks)
 - **Clear naming** - Hierarchical signal names maintain organization
 - **Easy integration** - Simple wire connections in parent modules
 
@@ -206,7 +206,7 @@ module my_block (
 ## Command Line Options
 
 ### CPU Interface
-- `--cpuif <interface>` - Select CPU interface (apb3, apb4, ahb-flat, axi4-lite, avalon-mm, etc.)
+- `--cpuif <interface>` - Select flattened CPU interface (default: `apb4-flat`). Built-ins: `apb3-flat`, `apb4-flat`, `ahblite-flat`, `ahb-flat`, `axi4-lite-flat`, `avalon-mm-flat`, `obi-flat`, `wishbone-flat`, `passthrough`
 
 ### Struct Top Level
 - `--struct-wrapper` - Reintroduce a regblock-compatible SystemVerilog struct top level as a wrapper around the flat core (see [Struct top level](#struct-top-level)).
@@ -224,8 +224,15 @@ module my_block (
 - `--test-mode <pin>` - Add an active-high input that, at 1, drives every generated CDC reset from the block reset (scan test). Hold the pin at 0 in functional mode.
 
 ### Pipeline Optimization
-- `--rt-read-response` - Enable additional retiming stage
-- `--rt-external <targets>` - Retime outputs to external components
+- `--rt-read-fanin` - Retime the readback mux (helps large read fan-in)
+- `--rt-read-response` - Add a retiming register on the read path back to the CPU interface
+- `--rt-external <targets>` - Retime outputs to external components (`reg`, `regfile`, `mem`, `addrmap`, `all`)
+
+### Module Naming and Addressing
+- `--module-name <name>` - Override the generated SystemVerilog module name (PeakRDL `--rename` sets the addrmap export name)
+- `--package-name <name>` - Override the package name when using `--struct-wrapper`
+- `--type-style {lexical,hier}` - Flattened HWIF naming style (default: `lexical`)
+- `--addr-width <n>` - Override CPU address port width
 
 ### Address Map Configuration
 - `--flatten-nested-blocks` - Flatten nested regfile and addrmap components into parent address space instead of treating them as external interfaces. Memory blocks remain external per SystemRDL specification. Useful for simpler integration and better tool compatibility.
