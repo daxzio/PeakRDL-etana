@@ -12,6 +12,11 @@ property verilog_reg_only {
     type = boolean;
 };
 
+property reg_alias {
+    component = reg;
+    type = string;
+};
+
 property err_support {
     component = mem;
     type = boolean;
