@@ -4,7 +4,6 @@
 # Parse command-line arguments
 REGBLOCK=0
 SIM="icarus"
-COCOTB_REV="2.0.0"
 YOSYS=0
 CPUIF="apb4-flat"
 GIT_CHECK=0
@@ -19,9 +18,6 @@ for arg in "$@"; do
             ;;
         SIM=*)
             SIM="${arg#*=}"
-            ;;
-        COCOTB_REV=*)
-            COCOTB_REV="${arg#*=}"
             ;;
         YOSYS=*)
             YOSYS="${arg#*=}"
@@ -43,7 +39,7 @@ for arg in "$@"; do
             ;;
         *)
             echo "Unknown argument: $arg"
-            echo "Usage: $0 [REGBLOCK=0|1] [SIM=icarus|verilator|xezim] [COCOTB_REV=2.0.0|1.9.2] [YOSYS=0|1] [CPUIF=apb4-flat|apb4|axi4-lite|etc] [GIT_CHECK=0|1] [GHDL=0|1] [NVC=0|1] [XEZIM=0|1]"
+            echo "Usage: $0 [REGBLOCK=0|1] [SIM=icarus|verilator|xezim] [YOSYS=0|1] [CPUIF=apb4-flat|apb4|axi4-lite|etc] [GIT_CHECK=0|1] [GHDL=0|1] [NVC=0|1] [XEZIM=0|1]"
             echo "xezim modes: REGBLOCK=1 SIM=xezim (regblock SV) | SIM=xezim (etana SV) | XEZIM=1 (VHDL, like GHDL=1)"
             echo "regblock interface CPUIF (wrapper flattens it): $0 REGBLOCK=1 CPUIF=apb4 SIM=xezim"
             exit 1
@@ -79,7 +75,7 @@ else
     SYNTH_INDICATOR=""
 fi
 
-echo "=== Testing All Tests with target=$TARGET_NAME$SYNTH_INDICATOR SIM=$SIM COCOTB_REV=$COCOTB_REV CPUIF=$CPUIF GIT_CHECK=$GIT_CHECK GHDL=$GHDL NVC=$NVC XEZIM=$XEZIM ==="
+echo "=== Testing All Tests with target=$TARGET_NAME$SYNTH_INDICATOR SIM=$SIM CPUIF=$CPUIF GIT_CHECK=$GIT_CHECK GHDL=$GHDL NVC=$NVC XEZIM=$XEZIM ==="
 echo ""
 
 # Define skip lists based on conditions
@@ -184,9 +180,6 @@ for dir in test_*/; do
         fi
         if [ "$REGBLOCK" -eq 1 ]; then
             make_vars="$make_vars REGBLOCK=$REGBLOCK"
-        fi
-        if [ -n "$COCOTB_REV" ]; then
-            make_vars="$make_vars COCOTB_REV=$COCOTB_REV"
         fi
         if [ "$YOSYS" -eq 1 ]; then
             make_vars="$make_vars YOSYS=$YOSYS"

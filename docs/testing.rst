@@ -33,7 +33,7 @@ Tests the PeakRDL-etana generated RTL using Icarus Verilog:
 .. code-block:: bash
 
     cd tests/test_simple
-    make clean etana sim COCOTB_REV=1.9.2
+    make clean etana sim
 
 Regblock Reference Mode
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -42,7 +42,7 @@ Tests against PeakRDL-regblock reference implementation using Verilator:
 
 .. code-block:: bash
 
-    make clean regblock sim COCOTB_REV=1.9.2 REGBLOCK=1
+    make clean regblock sim REGBLOCK=1
 
 This validates that etana produces functionally equivalent RTL to the upstream project.
 
@@ -53,7 +53,7 @@ Tests VHDL generation (select tests only):
 
 .. code-block:: bash
 
-    make clean regblock-vhdl sim COCOTB_REV=1.9.2 GHDL=1
+    make clean regblock-vhdl sim GHDL=1
 
 Key Test Cases
 --------------
@@ -111,7 +111,7 @@ CPU interface error response validation (NEW).
 .. code-block:: bash
 
     cd tests/test_cpuif_err_rsp
-    make clean etana sim COCOTB_REV=1.9.2 CPUIF=apb4-flat
+    make clean etana sim CPUIF=apb4-flat
 
 test_external
 ^^^^^^^^^^^^^
@@ -160,7 +160,7 @@ Execute the complete test suite:
     cd tests
     ./test_all.sh
 
-This runs all tests with default settings (Icarus Verilog, Cocotb 1.9.2).
+This runs all tests with default settings (Icarus Verilog, ``apb4-flat``).
 
 Run Specific Test
 ^^^^^^^^^^^^^^^^^
@@ -170,7 +170,7 @@ Navigate to a test directory and run:
 .. code-block:: bash
 
     cd tests/test_cpuif_err_rsp
-    make clean etana sim COCOTB_REV=1.9.2
+    make clean etana sim
 
 CPU Interface Selection
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -344,7 +344,7 @@ GitHub Actions workflows validate all tests across:
 
 * **Python versions:** 3.10, 3.11, 3.12, 3.13
 * **Simulators:** Icarus Verilog, Verilator
-* **Cocotb version:** 1.9.2
+* **Cocotb version:** latest release (2.0.1 or later)
 * **Test modes:** Etana, Regblock reference
 
 Workflows run on:
@@ -376,14 +376,6 @@ software-visible field uses ``hwif_in_<reg>_rd_data``. A register with several
 uses ``hwif_in_<reg>_rd_data_<field>`` (right-aligned).
 ``tests/test_cpuif_err_rsp/external_emulators.py`` tries a ``_f`` suffix and
 then the unsuffixed name, because that design's field is named ``f``.
-
-**Cocotb 2.0.0 + AXI4-Lite Compatibility**
-
-Use Cocotb 1.9.2 for AXI4-Lite testing:
-
-.. code-block:: bash
-
-    make sim COCOTB_REV=1.9.2
 
 Further Documentation
 ---------------------

@@ -1,8 +1,7 @@
 name: EDA tool versions
 
 # Dependabot covers action refs and PyPI requirements. The versions passed to
-# setup actions (icarus "2026.11.04", nvc "latest", ...) and the COCOTB_REV pin
-# are action inputs, which it cannot see, so they are checked here instead.
+# setup actions (icarus "2026.11.04", nvc "latest", ...) are action inputs, which it cannot see, so they are checked here instead.
 #
 # Reports to the job summary every week, and opens or updates a single
 # `tool-versions` issue when a pinned tool is behind its latest release.

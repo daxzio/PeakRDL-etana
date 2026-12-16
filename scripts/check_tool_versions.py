@@ -83,16 +83,6 @@ def _read_action_input(action: str, filename: str, key: str = "version") -> str 
     return None
 
 
-def _cocotb_rev() -> str | None:
-    """Return the COCOTB_REV passed to test_all.sh in the Icarus workflow."""
-    path = WORKFLOW_DIR / "test_etana_icarus.yml"
-    if not path.is_file():
-        return None
-    text = path.read_text(encoding="utf-8")
-    match = re.search(r"COCOTB_REV=([0-9][0-9.]*)", text)
-    return match.group(1) if match else None
-
-
 def _requirements_pin(package: str) -> str | None:
     """Return a ``package==version`` pin from requirements.txt, if any."""
     if not REQUIREMENTS.is_file():
@@ -140,7 +130,7 @@ def collect() -> list[dict]:
         tool = ACTION_TO_TOOL[action]
         pins[tool] = (_read_action_input(action, filename), filename)
 
-    pins["cocotb"] = (_cocotb_rev(), "test_etana_icarus.yml")
+    pins["cocotb"] = (_requirements_pin("cocotb"), "requirements.txt")
     pins["peakrdl-regblock"] = (
         _requirements_pin("peakrdl-regblock"),
         "requirements.txt",

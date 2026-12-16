@@ -5,7 +5,6 @@ has to show that only the fields whose nearest field_reset (or explicit
 resetsignal) is that signal return to their reset value.
 """
 
-import inspect
 import sys
 from pathlib import Path
 
@@ -14,9 +13,6 @@ sys.path.insert(0, str(test_dir))
 from cocotb import test  # noqa: E402
 from cocotb.triggers import Timer  # noqa: E402
 from tb_base import testbench  # noqa: E402
-
-# cocotb 1.x names the argument "units"; 2.x names it "unit".
-_TIMER_KW = "unit" if "unit" in inspect.signature(Timer).parameters else "units"
 
 # Byte addresses of every software-visible word.
 WORDS = (
@@ -118,7 +114,7 @@ def paint(image, addr, hi=None, lo=None, word=None):
 
 
 async def delay_ns(duration):
-    await Timer(duration, **{_TIMER_KW: "ns"})
+    await Timer(duration, unit="ns")
 
 
 @test()

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Tests track the latest cocotb**: `requirements.txt` now asks for
+  `cocotb>=2.0.1`, and the `COCOTB_REV` switch is gone from `tests.mak`,
+  `test_all.sh` and CI. The cocotb 1.x compatibility shims (`units=`,
+  `MODULE`) are removed. The earlier cocotb 2.0.0 + AXI4-Lite known issue
+  is resolved.
+
 ### Added
 - **CDC registers (``cdc_clk``)**: Cross-domain storage with the toggle handshake
   written into the generated module. UDPs ``cdc_clk``, ``cdc_fast_mode_en``,
@@ -174,21 +181,6 @@ No breaking changes. New features are opt-in via command-line flags.
 ### Updating Tests
 
 If you use the Passthrough interface with external components, the timeout fix is automatically applied. No test changes needed.
-
----
-
-## Known Issues
-
-### Cocotb 2.0.0 + AXI4-Lite
-
-When using Cocotb 2.0.0 with AXI4-Lite interfaces, there may be compatibility issues with `cocotbext-axi`.
-
-**Workaround**: Use Cocotb 1.9.2 for AXI4-Lite testing:
-```bash
-make test COCOTB_REV=1.9.2
-```
-
-This is an upstream issue being tracked in the cocotbext-axi project.
 
 ---
 
