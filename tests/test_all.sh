@@ -169,9 +169,16 @@ if [ "$CPUIF" != "wishbone-flat" ]; then
     SKIP_TESTS+=("test_wishbone_pipeline" "test_wishbone_stream")
 fi
 
+# The AHB stress tests fix their own interface (ahb-flat, ahblite-flat,
+# ahb5-flat), so they run once, with the ahb-flat leg. They are etana-only.
+AHB_STRESS_TESTS=("test_ahb_stress" "test_ahblite_stress" "test_ahb5_stress")
 if [ "$CPUIF" != "ahb-flat" ]; then
     # SKIP_TESTS+=("test_ahblite")
     SKIP_TESTS+=("test_ahb_pipeline")
+    SKIP_TESTS+=("${AHB_STRESS_TESTS[@]}")
+fi
+if [ "$REGBLOCK" -eq 1 ] || [ "$GHDL" -eq 1 ] || [ "$NVC" -eq 1 ] || [ "$XEZIM" -eq 1 ]; then
+    SKIP_TESTS+=("${AHB_STRESS_TESTS[@]}")
 fi
 
 PASS_COUNT=0

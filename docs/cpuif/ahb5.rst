@@ -66,10 +66,17 @@ Exclusive Access (HEXCL / HEXOKAY)
 
 The interface implements a local exclusive monitor:
 
-* An exclusive read (``HEXCL=1``) establishes a reservation for ``{HADDR, HMASTER}``
+* An exclusive read (``HEXCL=1``) that completes with OKAY establishes a
+  reservation for ``{HADDR, HMASTER}`` and completes with ``HEXOKAY=1``. An
+  exclusive read that gets ERROR makes no reservation.
 * A matching exclusive write completes with ``HEXOKAY=1`` and performs the write
 * A non-matching exclusive write completes with ``HEXOKAY=0`` and suppresses the write
 * Any intervening normal write to the reserved address invalidates the monitor
+* ``HEXOKAY`` is low for every non-exclusive transfer
+
+``HMASTER`` and ``HEXCL`` are address-phase signals. Both are captured with the
+address, so the reservation and the exclusive-write check use the master that
+issued the transfer, not the master of the next transfer on the bus.
 
 Error Response Support
 ----------------------
@@ -139,6 +146,10 @@ The ``test_ahb5`` test validates the AHB5 interface including split-HREADY,
 read/write to internal and external registers, multi-cycle external latency,
 exclusive access (``HEXCL``/``HEXOKAY``), and AMBA-placed sub-word writes
 (byte/halfword ``HSIZE`` with data on the active ``HWDATA`` lane).
+
+``test_ahb5_stress`` runs the pipelined AHB stress tests (see :doc:`ahb`) on this
+interface, including exclusive accesses from two masters with each one's
+transfers back to back with the other's.
 
 Write data lane placement matches ``ahb-flat``: the slave captures the full
 ``HWDATA`` bus and strobes the active lanes from ``HSIZE`` and the address

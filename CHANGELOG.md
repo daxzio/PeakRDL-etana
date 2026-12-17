@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is resolved.
 
 ### Added
+- **AHB stress tests**: ``test_ahb_stress``, ``test_ahblite_stress`` and
+  ``test_ahb5_stress`` drive each AHB interface at pin level
+  (``tests/interfaces/ahb_pin_master.py``) with overlapping address and data
+  phases, random IDLE gaps, sub-word sizes, wait states and ERROR responses, and
+  for AHB5 exclusive accesses from two masters. Reads are checked against a
+  register model, a protocol checker runs every cycle, and the core must decode
+  exactly one request per transfer. They run with the ``ahb-flat`` CI leg.
 - **STRUCT=1 cocotb flow**: etana flat core, regblock struct top, and
   ``regblock_wrapper`` flattening (``make struct`` + Verilator/xezim), mirroring
   ``REGBLOCK=1`` but using PeakRDL-etana RTL throughout.
@@ -79,6 +86,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ``$VERILATOR``/``PATH``.
 
 ### Fixed
+- **AHB request decoded more than once (#18)**: ``ahb-flat``, ``ahblite-flat`` and
+  ``ahb5-flat`` held ``cpuif_req`` high until the acknowledge, so a transfer with
+  read latency (``--rt-read-response``, ``--rt-read-fanin``) was decoded twice.
+  Read side effects (``rclr``, counters) happened twice, and the extra acknowledge
+  completed the next pipelined read early with the wrong data. ``cpuif_req`` now
+  pulses once per transfer and is held only while the core stalls it.
+- **Two-cycle AHB ERROR response (#23)**: ``HRESP`` = ERROR was given in a single
+  cycle. All three AHB interfaces now drive ``HREADY`` low with ERROR, then
+  ``HREADY`` high with ERROR, and take no address phase in the first cycle.
+- **AHB sub-word read data on its byte lanes (#24)**: byte and halfword reads were
+  shifted to the low bits of ``HRDATA``. Read data is now returned on its AMBA
+  byte lanes, as write data already was. Logic that relied on the shifted data
+  must take it from the addressed lanes instead.
+- **AHB-Lite back-to-back transfers (#25)**: the address phase that arrives in
+  the last cycle of the previous transfer's data phase is now taken on that
+  edge (accepted on the acknowledge since ``17a14ba``), and the new stress tests
+  cover it with stalled data phases.
+- **AHB5 exclusive monitor (#26)**: ``HMASTER`` is captured in the address phase,
+  with ``HEXCL``, so the reservation and the exclusive-write check use the master
+  that issued the transfer. An exclusive read that gets ERROR makes no
+  reservation, and ``HEXOKAY`` is high only for a successful exclusive transfer
+  (it was high for every non-exclusive transfer).
+- **``ahb5-flat`` on the command line (#43)**: the AHB5 interface was documented
+  but could not be selected with ``--cpuif ahb5-flat``. Its documentation page is
+  now in the index.
 - **Verilator-friendly generated RTL**: Omit unused decode strobes and internal write
   datapath nets on read-only designs; tie off required-but-unread CPUIF inputs with
   ``unused*`` nets; skip empty address-decode ``always @(*)`` blocks (``ALWNEVER`` on

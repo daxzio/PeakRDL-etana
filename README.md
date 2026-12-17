@@ -206,7 +206,7 @@ module my_block (
 ## Command Line Options
 
 ### CPU Interface
-- `--cpuif <interface>` - Select flattened CPU interface (default: `apb4-flat`). Built-ins: `apb3-flat`, `apb4-flat`, `ahblite-flat`, `ahb-flat`, `axi4-lite-flat`, `avalon-mm-flat`, `obi-flat`, `wishbone-flat`, `passthrough`
+- `--cpuif <interface>` - Select flattened CPU interface (default: `apb4-flat`). Built-ins: `apb3-flat`, `apb4-flat`, `ahblite-flat`, `ahb-flat`, `ahb5-flat`, `axi4-lite-flat`, `avalon-mm-flat`, `obi-flat`, `wishbone-flat`, `passthrough`
 
 ### Struct Top Level
 - `--struct-wrapper` - Reintroduce a regblock-compatible SystemVerilog struct top level as a wrapper around the flat core (see [Struct top level](#struct-top-level)).
