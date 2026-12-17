@@ -56,6 +56,11 @@ _ETANA_CPUIF_MAP: dict[str, tuple[str, str, str]] = {
         "AHBPipeline_Cpuif",
         "AHBPipeline_Cpuif_flattened",
     ),
+    "ahb5-flat": (
+        "peakrdl_etana.cpuif.ahb5",
+        "AHB5_Cpuif",
+        "AHB5_Cpuif_flattened",
+    ),
 }
 
 

@@ -14,8 +14,12 @@ input/output ports):
 * Class: :class:`peakrdl_etana.cpuif.ahb5.AHB5_Cpuif_flattened`
 
 .. note::
-    PeakRDL-etana uses flattened signals exclusively. There are no SystemVerilog
-    struct-based interface options.
+    The register block core always has flattened signals. With
+    ``--struct-wrapper`` (and the default ``--struct-wrapper-cpuif intf``), the
+    struct top level takes an ``ahb5_intf.slave s_ahb`` port instead, defined in
+    ``hdl-src/ahb5_intf.sv``. The interface uses the AMBA name ``HREADYOUT`` for
+    the subordinate's HREADY (``s_ahb_hready_resp`` on the flat core) and
+    ``HREADY`` for the bus HREADY input.
 
 .. warning::
     Like other CPU interfaces in this exporter, the AHB5 ``HADDR`` input is

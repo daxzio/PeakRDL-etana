@@ -136,9 +136,6 @@ fi
 if [ "$STRUCT" -eq 1 ]; then
     # External full-span mem functional readback (under investigation for struct stack).
     SKIP_TESTS+=("test_full_span_mem")
-    # AHB5 has no SystemVerilog interface variant, so the struct wrapper
-    # tool cannot build an ahb5-flat top.
-    SKIP_TESTS+=("test_ahb5_stress")
 fi
 if [ "$REGBLOCK" -eq 1 ] || [ "$STRUCT" -eq 1 ]; then
     SKIP_TESTS+=("test_addrmap")

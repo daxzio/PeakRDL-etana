@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for AHB5 exclusive accesses from two masters. Reads are checked against a
   register model, a protocol checker runs every cycle, and the core must decode
   exactly one request per transfer. They run with the ``ahb-flat`` CI leg.
+- **AHB5 SystemVerilog interface**: ``hdl-src/ahb5_intf.sv`` and
+  ``AHB5_Cpuif``. ``--cpuif ahb5-flat --struct-wrapper`` now gives the struct top
+  an ``ahb5_intf.slave`` port, like the other buses (it kept flat ports before),
+  and the struct test flow accepts ``CPUIF=ahb5``. ``test_ahb5_stress`` uses it
+  under ``STRUCT=1``.
 - **STRUCT=1 cocotb flow**: etana flat core, regblock struct top, and
   ``regblock_wrapper`` flattening (``make struct`` + Verilator/xezim), mirroring
   ``REGBLOCK=1`` but using PeakRDL-etana RTL throughout.

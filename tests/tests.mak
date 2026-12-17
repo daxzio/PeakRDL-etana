@@ -5,7 +5,7 @@ TOPLEVEL?=regblock
 COCOTB_TEST_MODULES?=test_dut
 
 PEAKRDL_ARGS+=
-# Supported CPUIFs: apb4-flat, apb3-flat, ahblite-flat, ahb-flat, axi4-lite-flat,
+# Supported CPUIFs: apb4-flat, apb3-flat, ahblite-flat, ahb-flat, ahb5-flat, axi4-lite-flat,
 # avalon-mm-flat, obi-flat, wishbone-flat, passthrough
 CPUIF?=apb4-flat
 #UDPS?=../regblock_udps.rdl
@@ -17,7 +17,7 @@ export REGBLOCK
 STRUCT=0
 export STRUCT
 # xezim can cocotb the struct top (e.g. apb4_intf) without regblock_wrapper.
-STRUCT_INTF_CPUIFS=apb3 apb4 ahblite ahb axi4-lite avalon-mm obi wishbone
+STRUCT_INTF_CPUIFS=apb3 apb4 ahblite ahb ahb5 axi4-lite avalon-mm obi wishbone
 INTF_HDL?=../../hdl-src
 PEAKRDL_REGBLOCK_HDL_SRC?=$(shell python -c "import os; import peakrdl_regblock; print(os.path.join(os.path.dirname(peakrdl_regblock.__file__), 'hdl-src'))" 2>/dev/null)
 define _intf_rtl_path
@@ -116,6 +116,8 @@ ifeq ($(STRUCT),1)
 	    VERILOG_SOURCES += $(call _intf_rtl_path,ahblite_intf.sv)
 	else ifeq ($(CPUIF),ahb)
 	    VERILOG_SOURCES += $(call _intf_rtl_path,ahblite_intf.sv)
+	else ifeq ($(CPUIF),ahb5)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,ahb5_intf.sv)
 	endif
     endif
     endif
@@ -314,11 +316,14 @@ STRUCT_WRAP_CPUIF=ahblite
 else ifeq ($(CPUIF),ahb)
 STRUCT_CORE_CPUIF=ahb-flat
 STRUCT_WRAP_CPUIF=ahb
+else ifeq ($(CPUIF),ahb5)
+STRUCT_CORE_CPUIF=ahb5-flat
+STRUCT_WRAP_CPUIF=ahb5
 else
 STRUCT_CORE_CPUIF=$(CPUIF)
 STRUCT_WRAP_CPUIF=$(CPUIF)
 endif
-ifneq ($(filter $(CPUIF),apb3 apb4 ahblite ahb axi4-lite avalon-mm obi wishbone),)
+ifneq ($(filter $(CPUIF),apb3 apb4 ahblite ahb ahb5 axi4-lite avalon-mm obi wishbone),)
 STRUCT_WRAPPER_CPUIF=intf
 else
 STRUCT_WRAPPER_CPUIF=flat

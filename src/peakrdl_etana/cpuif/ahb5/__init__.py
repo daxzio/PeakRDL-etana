@@ -1,8 +1,28 @@
 from ..base import CpuifBase
 
 
-class AHB5_Cpuif_flattened(CpuifBase):
+class AHB5_Cpuif(CpuifBase):
+    """AHB5 subordinate on an ``ahb5_intf.slave`` port (hdl-src/ahb5_intf.sv).
+
+    Used by the struct wrapper; the core itself is always generated flat.
+    """
+
     template_path = "ahb5_tmpl.sv"
+    is_interface = True
+
+    @property
+    def port_declaration(self) -> str:
+        return "ahb5_intf.slave s_ahb"
+
+    def signal(self, name: str) -> str:
+        # The flat port is s_ahb_hready_resp; the interface uses the AMBA name.
+        if name == "hready_resp":
+            return "s_ahb.HREADYOUT"
+        return "s_ahb." + name.upper()
+
+
+class AHB5_Cpuif_flattened(AHB5_Cpuif):
+    is_interface = False
 
     @property
     def port_declaration(self) -> str:
