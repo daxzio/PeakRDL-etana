@@ -1,6 +1,8 @@
 # tests/test_simple
 
-Cocotb tests for a small register block. Etana is the default target. `REGBLOCK=1` builds the PeakRDL-regblock reference instead.
+Cocotb tests for a small register block. Etana is the default target. `REGBLOCK=1` builds the PeakRDL-regblock reference instead. `STRUCT=1` runs the etana flat core through the regblock-style struct top and `regblock_wrapper` flattening flow (see `make struct` in [tests.mak](tests.mak)).
+
+**Struct top on xezim without wrapper:** With `STRUCT=1 SIM=xezim`, cocotb runs on module `regblock` (struct top); put `xezim` on `PATH` (e.g. `module load xezim/0.11.7`). Verilator still uses `regblock_wrapper`. Interface CPUIFs include `apb4`, `ahblite`, `ahb`, `axi4-lite`, and the rest listed in `STRUCT_INTF_CPUIFS` in [tests.mak](tests.mak). `./test_all.sh STRUCT=1 SIM=xezim CPUIF=apb4` exercises the full suite. Examples in `test_basic/Makefile`; pytest `tests/test_struct_xezim_direct.py`.
 
 ## Workflow
 

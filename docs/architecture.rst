@@ -22,9 +22,14 @@ This logic layer normalizes external CPU read & write transactions into a common
 
 Address Decode
 --------------
-A common address decode operation is generated which computes individual access
-strobes for each software-accessible register in the design.
-This operation is performed completely combinationally.
+Address decode generates access strobes and related qualification logic for
+registers and external blocks that need them. Strobes are declared and driven only
+when later logic (field updates, buffering, CDC, external handshakes, or error
+checking) references them, so minimal read-only maps avoid unused decode nets.
+
+When any combinational decode logic is required, it is emitted in a combinational
+``always @(*)`` block. If the design has no strobes, external components, or
+``--err-if-bad-*`` checking, that block is omitted entirely.
 
 
 Field Logic

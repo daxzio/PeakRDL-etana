@@ -350,6 +350,26 @@ class MovingInputs:
         return ((value - add) * pow(mult, -1, 1 << width)) & mask
 
 
+def core_sig(dut, name: str):
+    """Resolve an internal core signal by name.
+
+    Plain etana mode's DUT is the flat core, so the net is at the top level.
+    With ``STRUCT=1`` the net may live one or two levels down: the hwif wrapper
+    instantiates the struct top (``i_regblock``), which instantiates the flat
+    core (``u_core``); xezim's direct struct top skips the wrapper.
+    """
+    for chain in ("", "i_regblock", "i_regblock.u_core", "u_core"):
+        node = dut
+        try:
+            for part in chain.split("."):
+                if part:
+                    node = getattr(node, part)
+            return getattr(node, name)
+        except AttributeError:
+            continue
+    raise AttributeError(f"core signal {name!r} not found in the DUT hierarchy")
+
+
 class DstAccCount:
     """Counts the one-cycle dst_acc_en pulses of a domain, e.g. prefix "cdc_sync_clk"."""
 
@@ -378,6 +398,14 @@ class DstAccCount:
 
 
 def rtl_text() -> str:
+    """RTL of the module that implements the CDC logic for the active target.
+
+    Plain etana mode's DUT is the flat core (``etana-rtl/regblock.sv``). With
+    ``STRUCT=1`` the DUT is the struct top or its flattening wrapper, and the
+    flat core is emitted beside them as ``regblock_flat.sv``.
+    """
+    if os.environ.get("STRUCT") == "1":
+        return Path("struct-rtl/regblock_flat.sv").read_text()
     return Path("etana-rtl/regblock.sv").read_text()
 
 

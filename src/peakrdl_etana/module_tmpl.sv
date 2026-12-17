@@ -3,7 +3,7 @@
 
 `timescale 1ns / 1ps
 
-module {{ds.module_name}}
+module {{ds.core_module_name}}
     {%- if cpuif.parameters %} #(
         {{",\n        ".join(cpuif.parameters)}}
     ) {%- endif %} (
@@ -18,6 +18,9 @@ module {{ds.module_name}}
         {%- if domain.fast_mode_en %}
         input wire {{domain.inst_name}}_fast_mode_en,
         {%- endif %}
+        output logic cdc_{{domain.inst_name}}_dst_acc_en,
+        output logic cdc_{{domain.inst_name}}_dst_rst{% if ds.default_reset_activelow %}_n{% endif %},
+        output logic [1:0] cdc_{{domain.inst_name}}_state,
         {%- endfor %}
 
         {%- for signal in ds.out_of_hier_signals.values() %}
@@ -170,6 +173,7 @@ module {{ds.module_name}}
     logic [{{cpuif.data_width-1}}:0] decoded_wr_biten;
 {%- endif %}
 
+{%- if ds.addr_decode_has_comb_block %}
     always @(*) begin
 {%- if ds.addr_decode_uses_next_cpuif_addr %}
         logic [{{cpuif.addr_width-1}}:0] next_cpuif_addr;
@@ -219,6 +223,7 @@ module {{ds.module_name}}
         {%- endif %}
     {%- endif %}
     end
+{%- endif %}
 
     // Pass down signals to next stage
 {%- if ds.has_external_block %}

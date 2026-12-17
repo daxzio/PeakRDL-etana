@@ -17,6 +17,38 @@ logic [{{clog2(cpuif.data_width_bytes)-1}}:0] addr_offset_captured;
 logic write_captured;
 logic [2:0] size_captured;
 
+// An address phase may only be accepted while the bus is ready. During a data
+// phase the master already drives the *next* transfer's address, but it is only
+// handed over on the edge that acks the current one, so bus_ready gates it.
+logic bus_ready;
+logic accept_addr;
+assign bus_ready   = (~is_active) | cpuif_rd_ack | cpuif_wr_ack;
+assign accept_addr = bus_ready
+                  && {{cpuif.signal("hsel")}}
+                  && ({{cpuif.signal("htrans")}} == HTRANS_NONSEQ || {{cpuif.signal("htrans")}} == HTRANS_SEQ);
+
+always {{get_always_ff_event(cpuif.reset)}} begin
+    if({{get_resetsignal(cpuif.reset)}}) begin
+        addr_captured <= '0;
+        {%- if cpuif.data_width_bytes > 1 %}
+        addr_offset_captured <= '0;
+        {%- endif %}
+        write_captured <= '0;
+        size_captured <= '0;
+    end else if(accept_addr) begin
+        // Capture word-aligned address for register selection
+        {%- if cpuif.data_width_bytes == 1 %}
+        addr_captured <= {{cpuif.signal("haddr")}}[{{cpuif.addr_width-1}}:0];
+        {%- else %}
+        addr_captured <= { {{-cpuif.signal("haddr")}}[{{cpuif.addr_width-1}}:{{clog2(cpuif.data_width_bytes)}}], {{clog2(cpuif.data_width_bytes)}}'b0};
+        // Capture original address offset for byte enable calculation
+        addr_offset_captured <= {{cpuif.signal("haddr")}}[0+:{{clog2(cpuif.data_width_bytes)}}];
+        {%- endif %}
+        write_captured <= {{cpuif.signal("hwrite")}};
+        size_captured <= {{cpuif.signal("hsize")}};
+    end
+end
+
 always {{get_always_ff_event(cpuif.reset)}} begin
     if({{get_resetsignal(cpuif.reset)}}) begin
         is_active <= '0;
@@ -25,27 +57,12 @@ always {{get_always_ff_event(cpuif.reset)}} begin
         cpuif_addr <= '0;
         cpuif_wr_data <= '0;
         cpuif_wr_biten <= '0;
-        addr_captured <= '0;
-        {%- if cpuif.data_width_bytes > 1 %}
-        addr_offset_captured <= '0;
-        {%- endif %}
-        write_captured <= '0;
-        size_captured <= '0;
     end else begin
         if(~is_active) begin
-            // Address Phase: Detect new transfer and capture address/control
-            if({{cpuif.signal("hsel")}} && ({{cpuif.signal("htrans")}} == HTRANS_NONSEQ || {{cpuif.signal("htrans")}} == HTRANS_SEQ)) begin
+            // Address Phase: wait for a transfer to start
+            cpuif_req <= '0;
+            if(accept_addr) begin
                 is_active <= '1;
-                // Capture word-aligned address for register selection
-                {%- if cpuif.data_width_bytes == 1 %}
-                addr_captured <= {{cpuif.signal("haddr")}}[{{cpuif.addr_width-1}}:0];
-                {%- else %}
-                addr_captured <= { {{-cpuif.signal("haddr")}}[{{cpuif.addr_width-1}}:{{clog2(cpuif.data_width_bytes)}}], {{clog2(cpuif.data_width_bytes)}}'b0};
-                // Capture original address offset for byte enable calculation
-                addr_offset_captured <= {{cpuif.signal("haddr")}}[0+:{{clog2(cpuif.data_width_bytes)}}];
-                {%- endif %}
-                write_captured <= {{cpuif.signal("hwrite")}};
-                size_captured <= {{cpuif.signal("hsize")}};
             end
         end else begin
             // Data Phase: Start request with captured data
@@ -135,10 +152,13 @@ always {{get_always_ff_event(cpuif.reset)}} begin
                 end
             endcase
 
-            // End transaction when acknowledged
+            // End transaction when acknowledged. The next transfer's address
+            // phase arrives on this same edge, so stay active if one is present;
+            // otherwise it would be silently dropped and the master would still
+            // see HREADY high.
             if(cpuif_rd_ack || cpuif_wr_ack) begin
-                is_active <= '0;
                 cpuif_req <= '0;
+                is_active <= accept_addr;
             end
         end
     end

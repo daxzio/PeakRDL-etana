@@ -23,6 +23,7 @@ regblock-apbx/
 results.xml
 sim_build/
 sim_build*/
+regblock_wrapper
 *.vcd
 synth_yosys.v
 cocotbext
@@ -30,6 +31,7 @@ top_edit.sv
 etana-rtl/
 synth-rtl/
 hybrid-rtl/
+struct-rtl/
 regblock-rtl/
 regblock-vhdl-rtl/
 cursor_work/

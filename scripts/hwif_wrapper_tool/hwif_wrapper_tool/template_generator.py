@@ -1,6 +1,7 @@
 """
 Template Generator for Wrapper Module
 """
+
 import re
 from typing import List, Tuple
 from .parser import HwifSignal
@@ -51,8 +52,12 @@ def _generate_array_assignment(signal: HwifSignal, is_input: bool) -> List[str]:
     indent = "    " * (len(signal.array_dims) + 2)
     port_name = f"{signal.prefix}_{signal.port_name}"
 
-    # Array indices for flat port (REVERSED order)
-    flat_indices = "".join([f"[{var}]" for var in reversed(index_vars)])
+    # Flat port indices follow the wrapped core's order: etana lists dimensions
+    # in RDL path order (outermost first), regblock reverses them.
+    if signal.flat_arrays_forward:
+        flat_indices = "".join([f"[{var}]" for var in index_vars])
+    else:
+        flat_indices = "".join([f"[{var}]" for var in reversed(index_vars)])
 
     # Replace each [N:M] in struct path with index variables
     struct_path_with_indices = _insert_indices_in_path(signal.struct_path, index_vars)

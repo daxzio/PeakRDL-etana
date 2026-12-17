@@ -58,6 +58,22 @@ arrives while the handshake is busy waits in a one-entry pending slot, so
 accesses reach the domain in order. A read, and a write to a group trigger,
 complete when the acknowledge returns.
 
+Observability outputs
+---------------------
+
+Each domain adds three outputs after its clock inputs, for simulation and
+assertions. They are provided for every domain and are otherwise unused by the
+generated logic.
+
+``cdc_<clk>_dst_acc_en``
+    One domain clock cycle wide, high while the domain performs an access.
+
+``cdc_<clk>_dst_rst``, ``cdc_<clk>_dst_rst_n``
+    The domain reset net, in the block reset polarity (see `Reset`_).
+
+``cdc_<clk>_state``
+    The two-bit bus-side handshake state.
+
 With ``cdc_nstages`` equal to N, T_dst the domain clock period and T_bus the bus
 clock period, a read takes at least N + 2 and at most
 N + 2 + ceil((N + 2) * T_dst / T_bus) bus cycles, counted from request to
@@ -239,7 +255,8 @@ The reset behavior is the same for the four ``--default-reset`` styles ``rst``,
   the bus reset directly.
 * The domain reset net follows the block polarity:
   ``cdc_<clk>_dst_rst_n`` or ``cdc_<clk>_dst_rst``. It is the synchronizer output
-  with no inverter or OR term. It asserts with the domain clock stopped or
+  with no inverter or OR term, and it is an output port of the module (see
+  `Observability outputs`_). It asserts with the domain clock stopped or
   running: at the same time as the bus-side reset in ``arst`` and ``arst_n``, and
   one ``clk`` cycle later in ``rst`` and ``rst_n``. Its release needs
   ``cdc_nstages`` domain clock edges after the bus-side reset releases.

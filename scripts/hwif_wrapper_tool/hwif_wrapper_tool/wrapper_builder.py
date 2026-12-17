@@ -2,10 +2,11 @@
 Wrapper Builder
 Constructs the wrapper module content
 """
+
 import os
 import re
-import sys
 from typing import List, Optional, Tuple
+from .cpuif_map import flattened_class
 from .parser import HwifSignal
 from .template_generator import generate_flat_assignments
 
@@ -41,16 +42,50 @@ def _port_signal_name(port_decl: str) -> str:
 
 
 def _find_intf_sv(intf_type: str) -> str:
-    import peakrdl_regblock
+    """Locate an interface ``.sv`` for the wrapper top.
 
-    cursor = os.path.dirname(peakrdl_regblock.__file__)
-    for _ in range(4):
-        path = os.path.join(cursor, "hdl-src", f"{intf_type}.sv")
-        if os.path.isfile(path):
-            return path
-        cursor = os.path.dirname(cursor)
+    Searched in order: ``$PEAKRDL_ETANA_HDL_SRC``, the repo checkout that owns
+    this script (``<repo>/hdl-src``), and the installed etana/regblock packages.
+    The repo root is what makes CI work: the wheel carries no interface RTL, but
+    the tests always run from a checkout.
+    """
+    from pathlib import Path
+
+    import peakrdl_etana
+
+    filenames = [f"{intf_type}.sv"]
+    if intf_type == "ahb_intf":
+        filenames.append("ahblite_intf.sv")
+
+    roots = []
+    env_root = os.environ.get("PEAKRDL_ETANA_HDL_SRC")
+    if env_root:
+        roots.append(env_root)
+    # scripts/hwif_wrapper_tool/hwif_wrapper_tool/wrapper_builder.py -> repo root
+    roots.append(str(Path(__file__).resolve().parents[3]))
+    roots.append(os.path.dirname(peakrdl_etana.__file__))
+    try:
+        import peakrdl_regblock
+
+        roots.append(os.path.dirname(peakrdl_regblock.__file__))
+    except ImportError:
+        pass
+
+    for root in roots:
+        cursor = root
+        for _ in range(5):
+            for name in filenames:
+                path = os.path.join(cursor, "hdl-src", name)
+                if os.path.isfile(path):
+                    return path
+            parent = os.path.dirname(cursor)
+            if parent == cursor:
+                break
+            cursor = parent
+
     raise FileNotFoundError(
-        f"Could not find hdl-src/{intf_type}.sv next to peakrdl-regblock"
+        f"Could not find hdl-src/{intf_type}.sv (or ahblite_intf.sv for AHB) "
+        f"under: {', '.join(roots)}"
     )
 
 
@@ -106,11 +141,7 @@ def build_cpuif_flat(cpuif) -> Optional[CpuifFlat]:
     if not getattr(cpuif, "is_interface", False):
         return None
 
-    flat_cls = getattr(
-        sys.modules[cpuif.__class__.__module__],
-        cpuif.__class__.__name__ + "_flattened",
-        None,
-    )
+    flat_cls = flattened_class(type(cpuif))
     if flat_cls is None:
         return None
 

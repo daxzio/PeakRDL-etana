@@ -13,6 +13,8 @@
 # .vhd/.vhdl on the file list go to xezim's VHDL front end (--std / --work).
 # Cocotb still attaches through the VPI library: a VHDL design is lowered
 # onto the same engine as Verilog.
+PYTHON_BIN ?= $(shell cocotb-config --python-bin)
+
 XEZIM_SOURCES := $(VERILOG_SOURCES) $(VHDL_SOURCES)
 
 ifeq ($(strip $(XEZIM_SOURCES)),)
@@ -25,9 +27,9 @@ else
 # Full path or a name on PATH. Override with XEZIM_BIN / XEZIM_BIN_DIR.
 XEZIM_BIN ?= xezim
 ifdef XEZIM_BIN_DIR
-    CMD := $(call find_command,$(XEZIM_BIN_DIR)/$(XEZIM_BIN))
+    CMD := $(XEZIM_BIN_DIR)/$(XEZIM_BIN)
 else
-    CMD := $(call find_command,$(XEZIM_BIN))
+    CMD := $(XEZIM_BIN)
 endif
 
 # xezim's default --max-time is 100ms, which cuts off longer cocotb tests.
@@ -41,7 +43,10 @@ ifeq ($(WAVES),1)
     SIM_ARGS += --fst $(SIM_BUILD)/$(call deprecate,TOPLEVEL,COCOTB_TOPLEVEL).fst
 endif
 
-XEZIM_VPI_LIB := $(shell $(PYTHON_BIN) -m cocotb_tools.config --lib-name-path vpi icarus)
+# cocotb 2.x ships the icarus VPI entry as libcocotbvpi_icarus.vpl; --lib-name-path
+# omits the suffix and xezim cannot dlopen the basename.
+XEZIM_VPI_LIB_BASE := $(shell $(PYTHON_BIN) -m cocotb_tools.config --lib-name-path vpi icarus)
+XEZIM_VPI_LIB := $(firstword $(wildcard $(XEZIM_VPI_LIB_BASE).vpl) $(wildcard $(XEZIM_VPI_LIB_BASE).so) $(XEZIM_VPI_LIB_BASE))
 XEZIM_LIBS_DIR := $(shell $(PYTHON_BIN) -m cocotb_tools.config --lib-dir)
 
 # Write the list in the shell. $(file) expands before any recipe line runs, so a
@@ -59,7 +64,7 @@ $(COCOTB_RESULTS_FILE): $(SIM_BUILD)/xezim_sources.f $(CUSTOM_SIM_DEPS)
 	$(RM) $(COCOTB_RESULTS_FILE)
 
 	LD_LIBRARY_PATH=$(XEZIM_LIBS_DIR):$${LD_LIBRARY_PATH} \
-	$(COCOTB_ENV) \
+	COCOTB_TEST_MODULES=$(call deprecate,MODULE,COCOTB_TEST_MODULES) COCOTB_TESTCASE=$(call deprecate,TESTCASE,COCOTB_TESTCASE) COCOTB_TEST_FILTER=$(COCOTB_TEST_FILTER) COCOTB_TOPLEVEL=$(call deprecate,TOPLEVEL,COCOTB_TOPLEVEL) TOPLEVEL_LANG=$(TOPLEVEL_LANG) \
 	$(SIM_CMD_PREFIX) $(CMD) --sv2017 \
 		--vpi-lib $(XEZIM_VPI_LIB) \
 		--module-timescale $(COCOTB_HDL_TIMEUNIT)/$(COCOTB_HDL_TIMEPRECISION) \

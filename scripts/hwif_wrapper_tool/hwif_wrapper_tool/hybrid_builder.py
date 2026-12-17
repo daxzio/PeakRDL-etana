@@ -1,6 +1,7 @@
 """
 Build a drop-in hybrid top module that wraps an sv2v'd regblock core.
 """
+
 from __future__ import annotations
 
 import re
@@ -265,7 +266,11 @@ class HybridBuilder:
             sig.struct_path, [0] * len(sig.array_dims)
         )
         indent = "    " * (len(sig.array_dims) + 2)
-        flat_indices = "".join(f"[{var}]" for var in reversed(index_vars))
+        # Port order mirrors whichever core is wrapped.
+        if sig.flat_arrays_forward:
+            flat_indices = "".join(f"[{var}]" for var in index_vars)
+        else:
+            flat_indices = "".join(f"[{var}]" for var in reversed(index_vars))
         slice_ref = self._array_slice_expr(vector, sig.struct_path, index_vars, width)
 
         if is_input:

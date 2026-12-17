@@ -14,6 +14,15 @@ UDPS?=
 #REGBLOCK_HDL_SRC=$(shell python -c "import peakrdl_regblock, os; p1=os.path.join(os.path.dirname(os.path.dirname(peakrdl_regblock.__file__)), 'hdl-src'); p2=os.path.join(os.path.dirname(peakrdl_regblock.__file__), 'hdl-src'); print(p1 if os.path.exists(p1) else p2 if os.path.exists(p2) else '')")
 REGBLOCK=0
 export REGBLOCK
+STRUCT=0
+export STRUCT
+# xezim can cocotb the struct top (e.g. apb4_intf) without regblock_wrapper.
+STRUCT_INTF_CPUIFS=apb3 apb4 ahblite ahb axi4-lite avalon-mm obi wishbone
+INTF_HDL?=../../hdl-src
+PEAKRDL_REGBLOCK_HDL_SRC?=$(shell python -c "import os; import peakrdl_regblock; print(os.path.join(os.path.dirname(peakrdl_regblock.__file__), 'hdl-src'))" 2>/dev/null)
+define _intf_rtl_path
+$(firstword $(wildcard $(INTF_HDL)/$(1) $(PEAKRDL_REGBLOCK_HDL_SRC)/$(1)))
+endef
 GHDL=0
 NVC=0
 # Three xezim modes. REGBLOCK=1 without SIM=xezim still forces Verilator.
@@ -62,6 +71,57 @@ ifeq ($(REGBLOCK),1)
         ./regblock-rtl/*.sv
 	HDL_DIR=regblock-rtl
 	SYNTH_SOURCE_TARGET=regblock
+endif
+ifeq ($(STRUCT),1)
+    ifneq ($(SIM),xezim)
+	override SIM=verilator
+    else
+    # xezim runs cocotb on the struct module; Verilator keeps regblock_wrapper.
+    STRUCT_DIRECT_TOP=1
+    endif
+    TOPLEVEL=regblock_wrapper
+    ifeq ($(SIM),verilator)
+	COMPILE_ARGS += -Wno-MULTIDRIVEN
+	COMPILE_ARGS += -Wno-ALWCOMBORDER
+	COMPILE_ARGS += -Wno-WIDTHTRUNC
+	COMPILE_ARGS += -Wno-UNOPTFLAT
+	COMPILE_ARGS += -Wno-WIDTHEXPAND
+	COMPILE_ARGS += -Wno-BLKLOOPINIT
+	COMPILE_ARGS += -Wno-UNSIGNED
+	COMPILE_ARGS += -Wno-CMPCONST
+    endif
+    VERILOG_SOURCES= \
+        ./struct-rtl/*.sv
+    ifeq ($(STRUCT_DIRECT_TOP),1)
+    ifeq ($(SIM),xezim)
+    ifneq ($(filter $(CPUIF),$(STRUCT_INTF_CPUIFS)),)
+	TOPLEVEL=regblock
+	VERILOG_SOURCES= \
+	    ./struct-rtl/regblock_pkg.sv \
+	    ./struct-rtl/regblock_flat.sv \
+	    ./struct-rtl/regblock.sv
+	ifeq ($(CPUIF),apb3)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,apb3_intf.sv)
+	else ifeq ($(CPUIF),apb4)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,apb4_intf.sv)
+	else ifeq ($(CPUIF),axi4-lite)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,axi4lite_intf.sv)
+	else ifeq ($(CPUIF),avalon-mm)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,avalon_mm_intf.sv)
+	else ifeq ($(CPUIF),obi)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,obi_intf.sv)
+	else ifeq ($(CPUIF),wishbone)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,wishbone_intf.sv)
+	else ifeq ($(CPUIF),ahblite)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,ahblite_intf.sv)
+	else ifeq ($(CPUIF),ahb)
+	    VERILOG_SOURCES += $(call _intf_rtl_path,ahblite_intf.sv)
+	endif
+    endif
+    endif
+    endif
+	HDL_DIR=struct-rtl
+	SYNTH_SOURCE_TARGET=struct
 endif
 ifeq ($(GHDL),1)
     override SIM=ghdl
@@ -130,8 +190,22 @@ endif
 ifeq ($(SIM),xezim)
 SIM_BUILD:=sim_build_xezim
 ifeq ($(TOPLEVEL_LANG),verilog)
-# XEZIM_BIN ?= $(if $(XEZIM_SV_BIN),$(XEZIM_SV_BIN),xezim)
+ifndef XEZIM_BIN
+XEZIM_BIN := $(shell command -v xezim 2>/dev/null)
+endif
+ifeq ($(strip $(XEZIM_BIN)),)
 XEZIM_BIN ?= xezim
+endif
+export XEZIM_BIN
+endif
+endif
+
+# Per-test RTL additions on top of the generated sources, for example a custom
+# --sync-cell module. Kept separate because the mode blocks above replace
+# VERILOG_SOURCES outright.
+ifeq ($(TOPLEVEL_LANG),verilog)
+ifneq ($(strip $(TEST_VERILOG_SOURCES)),)
+VERILOG_SOURCES += $(TEST_VERILOG_SOURCES)
 endif
 endif
 
@@ -206,7 +280,7 @@ regblock:
 	rm -rf regblock-rtl/*
 	#peakrdl regblock ${UDPS} regblock.rdl -o regblock-rtl/ --hwif-wrapper --cpuif ${CPUIF} --rename regblock
 	peakrdl regblock ${UDPS} regblock.rdl -o regblock-rtl/ --cpuif ${CPUIF} ${PEAKRDL_ARGS} --rename regblock
-	../../scripts/hwif_wrapper_tool/generate_wrapper.py ${UDPS} regblock.rdl -o regblock-rtl/ --cpuif ${CPUIF} --rename regblock
+	../../scripts/hwif_wrapper_tool/generate_wrapper.py ${UDPS} regblock.rdl -o regblock-rtl/ --cpuif ${CPUIF} --rename regblock --exporter regblock
 	../../scripts/strip_trailing_whitespace.py regblock-rtl/
 	@if [ "$(GIT_CHECK)" -eq 1 ]; then \
 		$(MAKE) check-regblock; \
@@ -214,6 +288,54 @@ regblock:
 
 check-regblock:
 	@$(MAKE) check-gen DIR=regblock-rtl
+
+# PeakRDL-etana flat core + regblock-style struct top + flattening cocotb wrapper
+ifeq ($(CPUIF),apb3)
+STRUCT_CORE_CPUIF=apb3-flat
+STRUCT_WRAP_CPUIF=apb3
+else ifeq ($(CPUIF),apb4)
+STRUCT_CORE_CPUIF=apb4-flat
+STRUCT_WRAP_CPUIF=apb4
+else ifeq ($(CPUIF),axi4-lite)
+STRUCT_CORE_CPUIF=axi4-lite-flat
+STRUCT_WRAP_CPUIF=axi4-lite
+else ifeq ($(CPUIF),avalon-mm)
+STRUCT_CORE_CPUIF=avalon-mm-flat
+STRUCT_WRAP_CPUIF=avalon-mm
+else ifeq ($(CPUIF),obi)
+STRUCT_CORE_CPUIF=obi-flat
+STRUCT_WRAP_CPUIF=obi
+else ifeq ($(CPUIF),wishbone)
+STRUCT_CORE_CPUIF=wishbone-flat
+STRUCT_WRAP_CPUIF=wishbone
+else ifeq ($(CPUIF),ahblite)
+STRUCT_CORE_CPUIF=ahblite-flat
+STRUCT_WRAP_CPUIF=ahblite
+else ifeq ($(CPUIF),ahb)
+STRUCT_CORE_CPUIF=ahb-flat
+STRUCT_WRAP_CPUIF=ahb
+else
+STRUCT_CORE_CPUIF=$(CPUIF)
+STRUCT_WRAP_CPUIF=$(CPUIF)
+endif
+ifneq ($(filter $(CPUIF),apb3 apb4 ahblite ahb axi4-lite avalon-mm obi wishbone),)
+STRUCT_WRAPPER_CPUIF=intf
+else
+STRUCT_WRAPPER_CPUIF=flat
+endif
+
+struct:
+	rm -rf struct-rtl/*
+	peakrdl etana ${UDPS} regblock.rdl -o struct-rtl/ --cpuif $(STRUCT_CORE_CPUIF) ${PEAKRDL_ARGS} --rename regblock --struct-wrapper --struct-wrapper-cpuif $(STRUCT_WRAPPER_CPUIF)
+	../../scripts/hwif_wrapper_tool/generate_wrapper.py ${UDPS} regblock.rdl -o struct-rtl/ --cpuif $(STRUCT_WRAP_CPUIF) --rename regblock \
+		--existing-module struct-rtl/regblock.sv --hwif-report struct-rtl/regblock_hwif.rpt --package-file struct-rtl/regblock_pkg.sv
+	../../scripts/strip_trailing_whitespace.py struct-rtl/
+	@if [ "$(GIT_CHECK)" -eq 1 ]; then \
+		$(MAKE) check-struct; \
+	fi
+
+check-struct:
+	@$(MAKE) check-gen DIR=struct-rtl
 
 regblock-vhdl:
 	rm -rf regblock-vhdl-rtl/*

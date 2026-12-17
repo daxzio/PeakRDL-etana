@@ -11,7 +11,7 @@ from cocotb import start_soon, test
 from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge, Timer, ValueChange
 
 from cdc_reset_tb import raw_apb_release, raw_apb_start
-from cdc_tb import CdcTB, DstAccCount, seed
+from cdc_tb import CdcTB, DstAccCount, core_sig, seed
 
 CLOCKS = {"dom_clk": 13000, "oth_clk": 7000}
 DOM = "cdc_dom_clk"
@@ -422,16 +422,15 @@ async def test_new_access_sweep(dut):
     bad: list[str] = []
     rnd = [0]
 
+    ack_ok = core_sig(dut, f"{DOM}_ack_ok")
+    req = core_sig(dut, f"{DOM}_req")
+    pend_own = core_sig(dut, f"{DOM}_pend_own")
+
     async def cover() -> None:
         """Count the edges where a new request meets the acknowledge of the abandoned access."""
         while True:
             await RisingEdge(dut.clk)
-            if (
-                state(dut) == 2
-                and bit(getattr(dut, f"{DOM}_ack_ok"))
-                and bit(getattr(dut, f"{DOM}_req"))
-                and not bit(getattr(dut, f"{DOM}_pend_own"))
-            ):
+            if state(dut) == 2 and bit(ack_ok) and bit(req) and not bit(pend_own):
                 hits.append(rnd[0])
                 await RisingEdge(dut.clk)
                 if state(dut) != 1:

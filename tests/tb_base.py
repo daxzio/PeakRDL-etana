@@ -17,6 +17,13 @@ class testbench:
 
             self.pt_bus = PTBus.from_prefix(dut, "s_cpuif")
             self.intf = PTMaster(self.pt_bus, getattr(dut, "clk"))
+        elif hasattr(dut, "s_apb") and not hasattr(dut, "s_apb_penable"):
+            from cocotbext.apb import ApbBus
+            from cocotbext.apb import ApbMaster
+
+            # Struct top with regblock-style ``apb4_intf.slave`` (no flattening wrapper).
+            self.apb_bus = ApbBus.from_entity(dut.s_apb)
+            self.intf = ApbMaster(self.apb_bus, getattr(dut, "clk"))
         elif hasattr(dut, "s_apb_penable"):
             from cocotbext.apb import ApbBus
             from cocotbext.apb import ApbMaster
@@ -24,6 +31,19 @@ class testbench:
             self.apb_bus = ApbBus.from_prefix(dut, "s_apb")
             self.intf = ApbMaster(self.apb_bus, getattr(dut, "clk"))
         #             self.intf.intra_delay = 1
+        elif hasattr(dut, "s_ahb") and not hasattr(dut, "s_ahb_hsel"):
+            from cocotbext.ahb import AHBBus
+
+            from interfaces.ahb_wrapper import AHBMasterDX
+
+            # Struct top with ``ahb_intf.slave`` (no flattening wrapper).
+            self.ahb_bus = AHBBus.from_entity(dut.s_ahb)
+            self.intf = AHBMasterDX(
+                self.ahb_bus,
+                getattr(dut, "clk"),
+                getattr(dut, resetname),
+                reset_sense=reset_sense,
+            )
         elif hasattr(dut, "s_ahb_hsel"):
             from cocotbext.ahb import AHBBus
 
@@ -40,17 +60,42 @@ class testbench:
             )
 
             # self.intf = AHBMaster(ahb_bus, getattr(dut, "clk"), getattr(dut, "rst"))
+        elif hasattr(dut, "s_axil") and not hasattr(dut, "s_axil_awvalid"):
+            from interfaces.axi_wrapper import AxiWrapper
+
+            self.intf = AxiWrapper(
+                dut,
+                "s_axil",
+                "clk",
+                resetname,
+                reset_active_level=reset_sense != 0,
+                axil_interface=True,
+            )
         elif hasattr(dut, "s_axil_awvalid"):
             from interfaces.axi_wrapper import AxiWrapper
 
             self.intf = AxiWrapper(
-                dut, "s_axil", "clk", resetname, reset_active_level=reset_sense != 0
+                dut,
+                "s_axil",
+                "clk",
+                resetname,
+                reset_active_level=reset_sense != 0,
             )
+        elif hasattr(dut, "s_obi") and not hasattr(dut, "s_obi_req"):
+            from cocotbext.obi import ObiBus, ObiMaster
+
+            self.obi_bus = ObiBus.from_entity(dut.s_obi)
+            self.intf = ObiMaster(self.obi_bus, getattr(dut, "clk"))
         elif hasattr(dut, "s_obi_req"):
             from cocotbext.obi import ObiBus, ObiMaster
 
             self.obi_bus = ObiBus.from_prefix(dut, "s_obi")
             self.intf = ObiMaster(self.obi_bus, getattr(dut, "clk"))
+        elif hasattr(dut, "avalon") and not hasattr(dut, "avalon_read"):
+            from cocotbext.avalon import AvalonBus, AvalonMaster
+
+            self.avalon_bus = AvalonBus.from_entity(dut.avalon)
+            self.intf = AvalonMaster(self.avalon_bus, getattr(dut, "clk"))
         elif hasattr(dut, "avalon_read"):
             from cocotbext.avalon import AvalonBus, AvalonMaster
 

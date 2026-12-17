@@ -9,6 +9,19 @@ import random
 from cocotb.triggers import RisingEdge
 
 
+def _find_member_suffix(dut, prefix: str) -> "str | None":
+    """Return the part after ``prefix_`` of the first matching child of ``dut``."""
+    marker = prefix + "_"
+    try:
+        dut._discover_all()
+    except AttributeError:
+        pass
+    for name in getattr(dut, "_sub_handles", {}) or {}:
+        if name.startswith(marker):
+            return name[len(marker) :]
+    return None
+
+
 class ExtRegEmulator:
     """Emulates ext_reg (my_reg_alt type) with correct bit positions
 
@@ -238,11 +251,19 @@ class ExtRegArrayEmulator:
         self.wr_biten = getattr(dut, f"{out_prefix}_wr_biten", None)
         self.rd_data = getattr(dut, f"{in_prefix}_rd_data", None)
 
-        # Field-level signals (regblock wrapper - single field 'whatever')
+        # The struct-wrapper top flattens a single-field external register into
+        # per-field members (hwif_out_r2_wr_data_<field>). Discover that field
+        # name instead of hard-coding whichever RDL happens to be under test.
         if self.wr_data is None:
-            self.wr_data = getattr(dut, f"{out_prefix}_wr_data_whatever")
-            self.wr_biten = getattr(dut, f"{out_prefix}_wr_biten_whatever")
-            self.rd_data = getattr(dut, f"{in_prefix}_rd_data_whatever")
+            field = _find_member_suffix(dut, f"{out_prefix}_wr_data")
+            if field is None:
+                raise AttributeError(
+                    f"{dut._name} has neither {out_prefix}_wr_data nor "
+                    f"{out_prefix}_wr_data_<field>"
+                )
+            self.wr_data = getattr(dut, f"{out_prefix}_wr_data_{field}")
+            self.wr_biten = getattr(dut, f"{out_prefix}_wr_biten_{field}")
+            self.rd_data = getattr(dut, f"{in_prefix}_rd_data_{field}")
 
         # Acks (unpacked arrays)
         self.rd_ack = getattr(dut, f"{in_prefix}_rd_ack")

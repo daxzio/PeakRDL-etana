@@ -26,6 +26,7 @@ class AddressDecode:
     def __init__(self, exp: "RegblockExporter") -> None:
         self.exp = exp
         self.used_strobes: set[str] = set()
+        self._implementation_cache: str | None = None
 
     @property
     def top_node(self) -> "AddrmapNode":
@@ -55,9 +56,12 @@ class AddressDecode:
         return s if s is not None else ""
 
     def get_implementation(self) -> str:
+        if self._implementation_cache is not None:
+            return self._implementation_cache
         gen = DecodeLogicGenerator(self)
         s = gen.get_content(self.top_node)
-        return s if s is not None else ""
+        self._implementation_cache = s if s is not None else ""
+        return self._implementation_cache
 
     def get_access_strobe(
         self, node: RegNode | FieldNode, reduce_substrobes: bool = True

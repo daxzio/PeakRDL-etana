@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is resolved.
 
 ### Added
+- **STRUCT=1 cocotb flow**: etana flat core, regblock struct top, and
+  ``regblock_wrapper`` flattening (``make struct`` + Verilator/xezim), mirroring
+  ``REGBLOCK=1`` but using PeakRDL-etana RTL throughout.
+- **`--struct-wrapper`**: Optional regblock-compatible top module and package
+  wrapping the flat etana core (`<module>_flat.sv`). The struct generators are
+  vendored from ``peakrdl-regblock`` (LGPL-3.0), so this no longer requires the
+  ``peakrdl-regblock`` package at runtime; it is a test-only parity oracle
+  (``pip install peakrdl-etana[test]``). Use
+  ``--struct-wrapper-cpuif intf`` (default) or ``flat``.
 - **CDC registers (``cdc_clk``)**: Cross-domain storage with the toggle handshake
   written into the generated module. UDPs ``cdc_clk``, ``cdc_fast_mode_en``,
   and ``cdc_nstages`` on the destination clock; write/read
@@ -57,7 +66,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Support for read-write, read-only, and write-only registers
   - Support for read-write, read-only, and write-only memories
 
+### Changed
+- **HWIF wrapper tool no longer needs ``peakrdl-regblock``**: it defaults to
+  PeakRDL-etana's exporter and CPUIF classes (``--exporter etana``), and generates
+  from ``--struct-wrapper`` directly. ``--exporter regblock`` opts into the
+  regblock parity baseline and is what ``tests.mak``'s ``regblock`` target now
+  passes explicitly. The struct flow (``--existing-module``) imports neither
+  package's regblock modules. ``peakrdl-hwif-wrapper`` depends on
+  ``peakrdl-etana``; regblock moved to an optional ``regblock`` extra.
+- ``test_standalone.sh`` no longer hardcodes an absolute regblock checkout or
+  verilator path: it resolves the checkout's own ``hdl-src`` and uses
+  ``$VERILATOR``/``PATH``.
+
 ### Fixed
+- **Verilator-friendly generated RTL**: Omit unused decode strobes and internal write
+  datapath nets on read-only designs; tie off required-but-unread CPUIF inputs with
+  ``unused*`` nets; skip empty address-decode ``always @(*)`` blocks (``ALWNEVER`` on
+  minimal maps such as ``tests/test_simple``).
+- **Struct wrapper AHB CI**: ``generate_wrapper.py`` resolved interface RTL only
+  from installed packages, so a wheel install (as in CI) could not find
+  ``ahb_intf.sv``/``ahblite_intf.sv`` and every AHB struct test aborted. It now
+  searches ``$PEAKRDL_ETANA_HDL_SRC``, the repo checkout that owns the script
+  (``<repo>/hdl-src``), then the installed packages, and no longer requires
+  ``peakrdl-regblock`` to be importable. The ``test_ahb_pipeline`` external-reg
+  emulator also discovers the flattened ``hwif_out_<reg>_wr_data_<field>`` name
+  instead of hard-coding a field from an unrelated RDL, and
+  ``test_field_reset_hier`` is skipped for xezim AHB-Lite runs (HRDATA is X
+  during a write to an unreset field, which the cocotbext-ahb BFM cannot log).
 - **CDC domain reset polarity**: Domain reset follows ``--default-reset`` (``cdc_<clk>_dst_rst``
   or ``cdc_<clk>_dst_rst_n`` from the reset synchronizer). No inverter or OR on
   that assign, except the ``--test-mode`` mux, which keeps the same polarity.
@@ -163,12 +198,14 @@ This release focuses on developer experience improvements:
 
 ### Unreleased Highlights
 
-This update adds CDC registers and continues the test and compatibility work:
+This update adds CDC registers, reintroduces the struct top level, and continues the test and
+compatibility work:
 
 1. **CDC registers**: ``cdc_clk`` storage, ``--sync-cell``, and ``--test-mode`` (see ``docs/udps/cdc.rst``)
-2. **Enhanced Testing**: Comprehensive CPU interface error response validation
-3. **Better Compatibility**: Version-agnostic wrapper generator works with any peakrdl-regblock version
-4. **Passthrough Fixed**: External component support now works correctly
+2. **Struct top level reintroduced**: ``--struct-wrapper`` brings back the regblock-style SystemVerilog struct interface as a wrapper around the Icarus-safe flat core
+3. **Enhanced Testing**: Comprehensive CPU interface error response validation
+4. **Better Compatibility**: Version-agnostic wrapper generator works with any peakrdl-regblock version
+5. **Passthrough Fixed**: External component support now works correctly
 
 ---
 

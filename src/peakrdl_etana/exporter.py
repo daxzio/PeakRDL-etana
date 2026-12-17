@@ -205,6 +205,13 @@ class RegblockExporter:
         if self.ds.has_cdc_regs:
             self.cdc.get_implementation()
 
+        addr_decode_comb = self.address_decode.get_implementation()
+        self.ds.addr_decode_has_comb_block = bool(addr_decode_comb) or (
+            self.ds.has_external_addressable
+            or self.ds.err_if_bad_addr
+            or self.ds.err_if_bad_rw
+        )
+
         # Build Jinja template context
         context = {
             "cpuif": self.cpuif,
@@ -234,7 +241,7 @@ class RegblockExporter:
         # Write out design
         os.makedirs(output_dir, exist_ok=True)
 
-        module_file_path = os.path.join(output_dir, self.ds.module_name + ".sv")
+        module_file_path = os.path.join(output_dir, self.ds.core_module_name + ".sv")
         template = self.jj_env.get_template("module_tmpl.sv")
         stream = template.stream(context)
         stream.dump(module_file_path)
@@ -259,6 +266,15 @@ class RegblockExporter:
             report_path = os.path.join(output_dir, f"{self.ds.module_name}_hwif.rpt")
             report_gen = HwifReportGenerator(self)
             report_gen.generate(report_path)
+
+        if self.ds.struct_wrapper:
+            from .struct_wrapper import StructWrapperGenerator
+
+            StructWrapperGenerator(
+                self,
+                cpuif_mode=self.ds.struct_wrapper_cpuif,
+                etana_cpuif_key=self.ds.etana_cpuif_key,
+            ).generate(output_dir)
 
 
 class DesignState:
@@ -321,6 +337,15 @@ class DesignState:
         self.err_if_bad_rw = kwargs.pop("err_if_bad_rw", False)  # type: bool
         self.sync_cell = kwargs.pop("sync_cell", None)  # type: str | None
         self.test_mode = kwargs.pop("test_mode", None)  # type: str | None
+        self.struct_wrapper = kwargs.pop("struct_wrapper", False)  # type: bool
+        self.struct_wrapper_cpuif = kwargs.pop(
+            "struct_wrapper_cpuif", "intf"
+        )  # type: str
+        self.etana_cpuif_key = kwargs.pop("etana_cpuif_key", "apb4-flat")  # type: str
+
+        self.core_module_name = (
+            f"{self.module_name}_flat" if self.struct_wrapper else self.module_name
+        )
 
         # ------------------------
         # Info about the design
@@ -344,6 +369,7 @@ class DesignState:
         self.has_cdc_regs = False
 
         self.needs_decoded_wr_datapath = False
+        self.addr_decode_has_comb_block = False
         self.addr_decode_uses_next_cpuif_addr = False
         self.cpuif_wr_bits_used: set[int] = set()
         self.cpuif_wr_uses_full_bus = False

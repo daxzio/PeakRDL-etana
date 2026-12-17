@@ -15,7 +15,8 @@ endif
 PEAKRDL_ARGS+=--sync-cell cdc_tb_sync
 
 # Set before the include: the xezim makefile copies the list when it is read.
-VERILOG_SOURCES=./etana-rtl/*.sv ./cdc_tb_sync.sv
+# Added to the generated sources by tests.mak (TEST_VERILOG_SOURCES).
+TEST_VERILOG_SOURCES=./cdc_tb_sync.sv
 
 include ../tests.mak
 YOSYS_EXTRA_SOURCES=./cdc_tb_sync.sv

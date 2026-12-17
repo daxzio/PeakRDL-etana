@@ -6,7 +6,6 @@ from peakrdl.plugins.exporter import (
     ExporterSubcommandPlugin,
 )  # pylint: disable=import-error
 
-from . import entry_points
 from .cpuif import (
     CpuifBase,
     ahb,
@@ -77,29 +76,15 @@ class Exporter(ExporterSubcommandPlugin):
             "wishbone-flat": wishbone.Wishbone_Cpuif_flattened,
         }
 
-        # Load any cpuifs specified via entry points
-        for ep, dist in entry_points.get_entry_points("peakrdl_regblock.cpuif"):
-            name = ep.name
-            cpuif = ep.load()
-            if name in cpuifs:
-                raise RuntimeError(
-                    f"A plugin for 'peakrdl-regblock' tried to load cpuif '{name}' but it already exists"
-                )
-            if not issubclass(cpuif, CpuifBase):
-                raise TypeError(
-                    f"A plugin for 'peakrdl-regblock' tried to load cpuif '{name}' but it not a CpuifBase class"
-                )
-            cpuifs[name] = cpuif
-
         # Load any CPUIFs via config import
         for name, cpuif in self.cfg["cpuifs"].items():
             if name in cpuifs:
                 raise RuntimeError(
-                    f"A plugin for 'peakrdl-regblock' tried to load cpuif '{name}' but it already exists"
+                    f"A plugin for 'peakrdl-etana' tried to load cpuif '{name}' but it already exists"
                 )
             if not issubclass(cpuif, CpuifBase):
                 raise TypeError(
-                    f"A plugin for 'peakrdl-regblock' tried to load cpuif '{name}' but it not a CpuifBase class"
+                    f"A plugin for 'peakrdl-etana' tried to load cpuif '{name}' but it not a CpuifBase class"
                 )
             cpuifs[name] = cpuif
 
@@ -109,10 +94,9 @@ class Exporter(ExporterSubcommandPlugin):
     def add_exporter_arguments(self, arg_group: "argparse._ActionsContainer") -> None:
         cpuifs = self.get_cpuifs()
 
-        _selectable_cpuifs = [k for k in cpuifs if k != "ahblite-flat"]
         arg_group.add_argument(
             "--cpuif",
-            choices=_selectable_cpuifs,
+            choices=list(cpuifs.keys()),
             default="apb4-flat",
             help="Select the CPU interface protocol to use (flattened signals only) [apb4-flat]",
         )
@@ -252,6 +236,24 @@ class Exporter(ExporterSubcommandPlugin):
             help="""Input port that, at 1, drives every generated CDC reset from the block reset, for scan test.""",
         )
 
+        arg_group.add_argument(
+            "--struct-wrapper",
+            action="store_true",
+            default=False,
+            help="""Also emit a peakrdl-regblock compatible wrapper module (struct hwif and
+            matching CPU bus) around the flat etana core. The flat module is named
+            <module>_flat.sv; the drop-in top is <module>.sv plus <module>_pkg.sv.""",
+        )
+
+        arg_group.add_argument(
+            "--struct-wrapper-cpuif",
+            choices=["intf", "flat"],
+            default="intf",
+            help="""When --struct-wrapper is set, use a SystemVerilog interface CPU port (intf,
+            matching peakrdl-regblock) or the same flat bus signals as the etana core (flat).
+            [intf]""",
+        )
+
     def do_export(self, top_node: "AddrmapNode", options: "argparse.Namespace") -> None:
         cpuifs = self.get_cpuifs()
 
@@ -325,4 +327,7 @@ class Exporter(ExporterSubcommandPlugin):
             err_if_bad_rw=options.err_if_bad_rw,
             sync_cell=options.sync_cell,
             test_mode=options.test_mode,
+            struct_wrapper=options.struct_wrapper,
+            struct_wrapper_cpuif=options.struct_wrapper_cpuif,
+            etana_cpuif_key=options.cpuif,
         )
