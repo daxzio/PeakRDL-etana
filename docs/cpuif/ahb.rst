@@ -88,6 +88,19 @@ response options are enabled:
 * ``HRESP = 0`` (OKAY) - Normal successful completion
 * ``HRESP = 1`` (ERROR) - Error response (when error options enabled)
 
+An ERROR response takes two cycles, as AMBA AHB requires: ``HREADY`` low with
+``HRESP`` = ERROR, then ``HREADY`` high with ``HRESP`` = ERROR. The first cycle
+lets the master cancel the transfer it has already put in the address phase.
+The same applies to ``ahblite-flat`` and ``ahb5-flat``.
+
+Sub-word Transfers
+------------------
+
+Byte and halfword transfers (``HSIZE``) use the AMBA byte lanes in both
+directions. Write data is taken from the active ``HWDATA`` lanes, and read data
+is returned on the same lanes of ``HRDATA``: a byte read at address 0x1 on a
+32-bit bus returns the byte on ``HRDATA[15:8]``.
+
 Testing
 -------
 
@@ -95,6 +108,13 @@ The ``test_ahb_pipeline`` test validates the AHB interface, including read/write
 operations to internal and external registers, multi-cycle external memory access,
 and AMBA-placed sub-word writes (byte/halfword ``HSIZE`` with data on the active
 ``HWDATA`` lane).
+
+``test_ahb_stress``, ``test_ahblite_stress`` and ``test_ahb5_stress`` drive the
+three AHB interfaces at pin level with pipelined address and data phases, random
+IDLE gaps, sub-word sizes, wait states from retimed reads and a slow external
+memory, and ERROR responses with the next transfer already on the bus. Each read
+is checked against a register model, a protocol checker runs on every cycle, and
+the number of requests the core decodes must equal the number of transfers.
 
 References
 ----------

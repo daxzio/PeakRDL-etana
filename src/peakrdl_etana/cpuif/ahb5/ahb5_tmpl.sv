@@ -1,7 +1,8 @@
 // AHB5 slave interface for shared-bus fabrics (e.g. hazard3 ahbl_splitter).
 // Uses split HREADY: HREADYIN (hready input) and HREADYOUT (hready_resp output).
 // HSEL is present for spec compliance; tie high when no per-slave decoder exists.
-// HBURST, HPROT, HMASTLOCK, HNONSEC, HMASTER are accepted but unused for CSR access.
+// HBURST, HPROT, HMASTLOCK, HNONSEC are accepted but unused for CSR access.
+// HEXCL and HMASTER (both address-phase signals) drive the exclusive monitor.
 
 // AHB Transfer Types
 //localparam logic [1:0] HTRANS_IDLE   = 2'b00;
@@ -20,6 +21,7 @@ logic txn_inflight;
 logic txn_valid;
 logic txn_write;
 logic txn_hexcl;
+logic [3:0] txn_hmaster;
 logic [2:0] txn_size;
 logic [{{cpuif.addr_width-1}}:0] txn_addr;
 logic txn_data_ready;
@@ -32,6 +34,7 @@ logic txn_inflight_next;
 logic txn_valid_next;
 logic txn_write_next;
 logic txn_hexcl_next;
+logic [3:0] txn_hmaster_next;
 logic [2:0] txn_size_next;
 logic [{{cpuif.addr_width-1}}:0] txn_addr_next;
 logic txn_data_ready_next;
@@ -41,6 +44,10 @@ logic [{{cpuif.data_width-1}}:0] txn_wr_biten_next;
 logic [{{clog2(cpuif.data_width_bytes)-1}}:0] txn_offset_next;
 {%- endif %}
 logic completing;
+logic launch;
+logic req_stalled;
+logic err_first;
+logic err_second;
 logic waiting_data;
 logic waiting_ack;
 logic hready_int;
@@ -51,8 +58,6 @@ logic excl_write_ok;
 logic excl_write_fail;
 logic [{{cpuif.data_width-1}}:0] wr_data_capture;
 logic [{{cpuif.data_width-1}}:0] wr_biten_capture;
-// Response extraction
-logic [{{cpuif.data_width-1}}:0] read_data_extracted;
 logic [{{cpuif.addr_width-1}}:0] new_addr;
 {%- if cpuif.data_width_bytes > 1 %}
 logic [{{clog2(cpuif.data_width_bytes)-1}}:0] new_offset;
@@ -69,6 +74,7 @@ always {{get_always_ff_event(cpuif.reset)}} begin
         txn_valid <= '0;
         txn_write <= '0;
         txn_hexcl <= '0;
+        txn_hmaster <= '0;
         txn_size <= '0;
         txn_addr <= '0;
         txn_data_ready <= '0;
@@ -85,12 +91,14 @@ always {{get_always_ff_event(cpuif.reset)}} begin
         cpuif_addr <= '0;
         cpuif_wr_data <= '0;
         cpuif_wr_biten <= '0;
+        err_second <= '0;
     end else begin
         // Commit next-state values
         txn_valid <= txn_valid_next;
         txn_inflight <= txn_inflight_next;
         txn_write <= txn_write_next;
         txn_hexcl <= txn_hexcl_next;
+        txn_hmaster <= txn_hmaster_next;
         txn_size <= txn_size_next;
         txn_addr <= txn_addr_next;
         txn_data_ready <= txn_data_ready_next;
@@ -100,11 +108,12 @@ always {{get_always_ff_event(cpuif.reset)}} begin
         txn_offset <= txn_offset_next;
         {%- endif %}
 
-        // Establish exclusive reservation on successful exclusive read
-        if (pop_now && txn_valid && !txn_write && txn_hexcl) begin
+        // Establish exclusive reservation on successful exclusive read.
+        // HMASTER is the one captured in the read's address phase.
+        if (pop_now && txn_valid && !txn_write && txn_hexcl && !cpuif_rd_err) begin
             excl_valid <= 1'b1;
             excl_addr <= txn_addr;
-            excl_master <= {{cpuif.signal("hmaster")}};
+            excl_master <= txn_hmaster;
         end
 
         // Any exclusive write attempt consumes the reservation
@@ -117,7 +126,11 @@ always {{get_always_ff_event(cpuif.reset)}} begin
             excl_valid <= 1'b0;
         end
 
-        cpuif_req <= txn_inflight_next && !(txn_write_next && txn_hexcl_next && !excl_write_ok);
+        // One request per transfer: pulse when it is launched, and hold it
+        // only while the core stalls it. A transfer waiting for its ack is
+        // not requested again. A failed exclusive write is never launched.
+        cpuif_req <= launch || (cpuif_req && req_stalled);
+        err_second <= err_first;
         cpuif_req_is_wr <= txn_inflight_next && txn_write_next && !(txn_hexcl_next && !excl_write_ok);
         cpuif_addr <= txn_addr_next;
         cpuif_wr_data <= txn_wr_data_next;
@@ -140,7 +153,7 @@ always @(*) begin
     excl_write_ok = 1'b0;
     excl_write_fail = 1'b0;
     if (txn_valid && txn_write && txn_hexcl && !txn_data_ready) begin
-        if (excl_valid && (txn_addr == excl_addr) && ({{cpuif.signal("hmaster")}} == excl_master)) begin
+        if (excl_valid && (txn_addr == excl_addr) && (txn_hmaster == excl_master)) begin
             excl_write_ok = 1'b1;
         end else begin
             excl_write_fail = 1'b1;
@@ -240,6 +253,7 @@ always @(*) begin
     txn_valid_next = txn_valid;
     txn_write_next = txn_write;
     txn_hexcl_next = txn_hexcl;
+    txn_hmaster_next = txn_hmaster;
     txn_size_next = txn_size;
     txn_addr_next = txn_addr;
     txn_data_ready_next = txn_data_ready;
@@ -249,6 +263,7 @@ always @(*) begin
     txn_offset_next = txn_offset;
     {%- endif %}
 
+    launch = 1'b0;
     // Address phase qualified by HREADYIN (global bus ready)
     accept_new = {{cpuif.signal("hsel")}} && ({{cpuif.signal("htrans")}} == HTRANS_NONSEQ || {{cpuif.signal("htrans")}} == HTRANS_SEQ) && {{cpuif.signal("hready")}};
 
@@ -264,6 +279,7 @@ always @(*) begin
         txn_data_ready_next = 1'b1;
         if (!txn_hexcl || excl_write_ok) begin
             txn_inflight_next = 1'b1;
+            launch = 1'b1;
         end
     end
 
@@ -271,6 +287,7 @@ always @(*) begin
     if (txn_valid && !txn_write && !txn_data_ready) begin
         txn_data_ready_next = 1'b1;
         txn_inflight_next = 1'b1;
+        launch = 1'b1;
     end
 
     // Handle completion from the CPU interface (or failed exclusive write)
@@ -280,6 +297,7 @@ always @(*) begin
         txn_valid_next = 1'b0;
         txn_write_next = '0;
         txn_hexcl_next = '0;
+        txn_hmaster_next = '0;
         txn_size_next = '0;
         txn_addr_next = '0;
         {%- if cpuif.data_width_bytes > 1 %}
@@ -300,6 +318,8 @@ always @(*) begin
             txn_valid_next = 1'b1;
             txn_write_next = {{cpuif.signal("hwrite")}};
             txn_hexcl_next = {{cpuif.signal("hexcl")}};
+            // HMASTER is an address-phase signal: capture it with HEXCL
+            txn_hmaster_next = {{cpuif.signal("hmaster")}};
             txn_size_next = {{cpuif.signal("hsize")}};
             txn_addr_next = new_addr;
             txn_wr_data_next = '0;
@@ -313,6 +333,7 @@ always @(*) begin
             end else begin
                 txn_data_ready_next = 1'b1;
                 txn_inflight_next = 1'b1;
+                launch = 1'b1;
             end
         end
     end
@@ -325,89 +346,21 @@ end
 assign completing   = txn_inflight && (cpuif_rd_ack || cpuif_wr_ack);
 assign waiting_data = txn_valid && txn_write && !txn_data_ready;
 assign waiting_ack   = txn_inflight && !completing;
+// ERROR takes two cycles: HREADYOUT low with ERROR as the transfer completes,
+// then HREADYOUT high with ERROR. The first cycle lets the master cancel the
+// transfer it has already put in the address phase.
+assign err_first     = completing && (cpuif_rd_err || cpuif_wr_err);
+assign req_stalled   = cpuif_req_is_wr ? cpuif_req_stall_wr : cpuif_req_stall_rd;
 // Failed exclusive write completes in one cycle once data is captured
-assign hready_int    = !(waiting_data || waiting_ack) || (txn_valid && txn_write && txn_hexcl && txn_data_ready && !txn_inflight);
+assign hready_int    = !(waiting_data || waiting_ack || err_first) || (txn_valid && txn_write && txn_hexcl && txn_data_ready && !txn_inflight);
 
 
-always @(*) begin
-    case(txn_size)
-        3'b000: begin
-            {%- if cpuif.data_width_bytes == 1 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 8}}'d0, cpuif_rd_data[(txn_offset*8)+:8] };
-            {%- endif %}
-        end
-        {%- if cpuif.data_width_bytes >= 2 %}
-        3'b001: begin
-            {%- if cpuif.data_width_bytes == 2 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 16}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:1]*16)+:16] };
-            {%- endif %}
-        end
-        {%- endif %}
-        {%- if cpuif.data_width_bytes >= 4 %}
-        3'b010: begin
-            {%- if cpuif.data_width_bytes == 4 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 32}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:2]*32)+:32] };
-            {%- endif %}
-        end
-        {%- endif %}
-        {%- if cpuif.data_width_bytes >= 8 %}
-        3'b011: begin
-            {%- if cpuif.data_width_bytes == 8 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 64}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:3]*64)+:64] };
-            {%- endif %}
-        end
-        {%- endif %}
-        {%- if cpuif.data_width_bytes >= 16 %}
-        3'b100: begin
-            {%- if cpuif.data_width_bytes == 16 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 128}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:4]*128)+:128] };
-            {%- endif %}
-        end
-        {%- endif %}
-        {%- if cpuif.data_width_bytes >= 32 %}
-        3'b101: begin
-            {%- if cpuif.data_width_bytes == 32 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 256}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:5]*256)+:256] };
-            {%- endif %}
-        end
-        {%- endif %}
-        {%- if cpuif.data_width_bytes >= 64 %}
-        3'b110: begin
-            {%- if cpuif.data_width_bytes == 64 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 512}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:6]*512)+:512] };
-            {%- endif %}
-        end
-        {%- endif %}
-        {%- if cpuif.data_width_bytes >= 128 %}
-        3'b111: begin
-            {%- if cpuif.data_width_bytes == 128 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 1024}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:7]*1024)+:1024] };
-            {%- endif %}
-        end
-        {%- endif %}
-        default: begin
-            read_data_extracted = cpuif_rd_data;
-        end
-    endcase
-end
 
 assign {{cpuif.signal("hready_resp")}} = hready_int;
-assign {{cpuif.signal("hrdata")}} = read_data_extracted;
-assign {{cpuif.signal("hresp")}} = (cpuif_rd_err | cpuif_wr_err) ? HRESP_ERROR : HRESP_OKAY;
-assign {{cpuif.signal("hexokay")}} = (txn_valid && txn_write && txn_hexcl && txn_data_ready && !txn_inflight) ? 1'b0 : 1'b1;
+// Read data stays on its natural byte lanes, as HWDATA does for writes
+assign {{cpuif.signal("hrdata")}} = cpuif_rd_data;
+assign {{cpuif.signal("hresp")}} = (err_first || err_second) ? HRESP_ERROR : HRESP_OKAY;
+// HEXOKAY is high only as an exclusive transfer completes successfully: an
+// exclusive read that set the reservation, or an exclusive write that passed
+// the monitor. It is low for every other transfer and for a failed store.
+assign {{cpuif.signal("hexokay")}} = completing && txn_hexcl && !(cpuif_rd_err || cpuif_wr_err);

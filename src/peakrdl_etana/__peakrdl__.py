@@ -9,6 +9,7 @@ from peakrdl.plugins.exporter import (
 from .cpuif import (
     CpuifBase,
     ahb,
+    ahb5,
     ahblite,
     apb3,
     apb4,
@@ -70,6 +71,7 @@ class Exporter(ExporterSubcommandPlugin):
             "apb4-flat": apb4.APB4_Cpuif_flattened,
             "ahblite-flat": ahblite.AHBLite_Cpuif_flattened,
             "ahb-flat": ahb.AHB_Cpuif_flattened,
+            "ahb5-flat": ahb5.AHB5_Cpuif_flattened,
             "axi4-lite-flat": axi4lite.AXI4Lite_Cpuif_flattened,
             "avalon-mm-flat": avalon.Avalon_Cpuif_flattened,
             "obi-flat": obi.OBI_Cpuif_flattened,

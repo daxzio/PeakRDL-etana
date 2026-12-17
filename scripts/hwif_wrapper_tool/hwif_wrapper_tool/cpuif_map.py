@@ -29,6 +29,8 @@ _ENTRIES: tuple[tuple[str, str, str], ...] = (
     ("ahblite-flat", "ahblite", "AHB_Cpuif_flattened"),
     ("ahb", "ahb", "AHBPipeline_Cpuif"),
     ("ahb-flat", "ahb", "AHBPipeline_Cpuif_flattened"),
+    ("ahb5", "ahb5", "AHB5_Cpuif"),
+    ("ahb5-flat", "ahb5", "AHB5_Cpuif_flattened"),
     ("obi", "obi", "OBI_Cpuif"),
     ("obi-flat", "obi", "OBI_Cpuif_flattened"),
     ("wishbone", "wishbone", "Wishbone_Cpuif"),

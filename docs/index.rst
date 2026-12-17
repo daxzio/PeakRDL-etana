@@ -103,6 +103,7 @@ Links
     cpuif/introduction
     cpuif/apb
     cpuif/ahb
+    cpuif/ahb5
     cpuif/axi4lite
     cpuif/avalon
     cpuif/obi

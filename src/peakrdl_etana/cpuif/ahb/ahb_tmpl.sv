@@ -34,6 +34,10 @@ logic [{{cpuif.data_width-1}}:0] txn_wr_biten_next;
 logic [{{clog2(cpuif.data_width_bytes)-1}}:0] txn_offset_next;
 {%- endif %}
 logic completing;
+logic launch;
+logic req_stalled;
+logic err_first;
+logic err_second;
 logic waiting_data;
 logic waiting_ack;
 logic hready_int;
@@ -42,8 +46,6 @@ logic accept_new;
 logic slot_free;
 logic [{{cpuif.data_width-1}}:0] wr_data_capture;
 logic [{{cpuif.data_width-1}}:0] wr_biten_capture;
-// Response extraction
-logic [{{cpuif.data_width-1}}:0] read_data_extracted;
 logic [{{cpuif.addr_width-1}}:0] new_addr;
 {%- if cpuif.data_width_bytes > 1 %}
 logic [{{clog2(cpuif.data_width_bytes)-1}}:0] new_offset;
@@ -67,6 +69,7 @@ always {{get_always_ff_event(cpuif.reset)}} begin
         cpuif_addr <= '0;
         cpuif_wr_data <= '0;
         cpuif_wr_biten <= '0;
+        err_second <= '0;
     end else begin
         // Commit next-state values
         txn_valid <= txn_valid_next;
@@ -80,7 +83,11 @@ always {{get_always_ff_event(cpuif.reset)}} begin
         {%- if cpuif.data_width_bytes > 1 %}
         txn_offset <= txn_offset_next;
         {%- endif %}
-        cpuif_req <= txn_inflight_next;
+        // One request per transfer: pulse when it is launched, and hold it
+        // only while the core stalls it. A transfer waiting for its ack is
+        // not requested again.
+        cpuif_req <= launch || (cpuif_req && req_stalled);
+        err_second <= err_first;
         cpuif_req_is_wr <= txn_inflight_next && txn_write_next;
         cpuif_addr <= txn_addr_next;
         cpuif_wr_data <= txn_wr_data_next;
@@ -194,6 +201,7 @@ always @(*) begin
     txn_offset_next = txn_offset;
     {%- endif %}
 
+    launch = 1'b0;
     accept_new = {{cpuif.signal("hsel")}} && ({{cpuif.signal("htrans")}} == HTRANS_NONSEQ || {{cpuif.signal("htrans")}} == HTRANS_SEQ) && hready_int;
 
     new_addr = '0;
@@ -207,12 +215,14 @@ always @(*) begin
         txn_wr_biten_next = wr_biten_capture;
         txn_data_ready_next = 1'b1;
         txn_inflight_next = 1'b1;
+        launch = 1'b1;
     end
 
     // Reads can be dispatched immediately once captured
     if (txn_valid && !txn_write && !txn_data_ready) begin
         txn_data_ready_next = 1'b1;
         txn_inflight_next = 1'b1;
+        launch = 1'b1;
     end
 
     // Handle completion from the CPU interface
@@ -253,6 +263,7 @@ always @(*) begin
             end else begin
                 txn_data_ready_next = 1'b1;
                 txn_inflight_next = 1'b1;
+                launch = 1'b1;
             end
         end
     end
@@ -265,87 +276,16 @@ end
 assign completing   = txn_inflight && (cpuif_rd_ack || cpuif_wr_ack);
 assign waiting_data = txn_valid && txn_write && !txn_data_ready;
 assign waiting_ack   = txn_inflight && !completing;
-assign hready_int    = !(waiting_data || waiting_ack);
+// ERROR takes two cycles: HREADY low with ERROR as the transfer completes,
+// then HREADY high with ERROR. The first cycle lets the master cancel the
+// transfer it has already put in the address phase.
+assign err_first     = completing && (cpuif_rd_err || cpuif_wr_err);
+assign hready_int    = !(waiting_data || waiting_ack || err_first);
+assign req_stalled   = cpuif_req_is_wr ? cpuif_req_stall_wr : cpuif_req_stall_rd;
 
 
-always @(*) begin
-    case(txn_size)
-        3'b000: begin
-            {%- if cpuif.data_width_bytes == 1 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 8}}'d0, cpuif_rd_data[(txn_offset*8)+:8] };
-            {%- endif %}
-        end
-        {%- if cpuif.data_width_bytes >= 2 %}
-        3'b001: begin
-            {%- if cpuif.data_width_bytes == 2 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 16}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:1]*16)+:16] };
-            {%- endif %}
-        end
-        {%- endif %}
-        {%- if cpuif.data_width_bytes >= 4 %}
-        3'b010: begin
-            {%- if cpuif.data_width_bytes == 4 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 32}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:2]*32)+:32] };
-            {%- endif %}
-        end
-        {%- endif %}
-        {%- if cpuif.data_width_bytes >= 8 %}
-        3'b011: begin
-            {%- if cpuif.data_width_bytes == 8 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 64}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:3]*64)+:64] };
-            {%- endif %}
-        end
-        {%- endif %}
-        {%- if cpuif.data_width_bytes >= 16 %}
-        3'b100: begin
-            {%- if cpuif.data_width_bytes == 16 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 128}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:4]*128)+:128] };
-            {%- endif %}
-        end
-        {%- endif %}
-        {%- if cpuif.data_width_bytes >= 32 %}
-        3'b101: begin
-            {%- if cpuif.data_width_bytes == 32 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 256}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:5]*256)+:256] };
-            {%- endif %}
-        end
-        {%- endif %}
-        {%- if cpuif.data_width_bytes >= 64 %}
-        3'b110: begin
-            {%- if cpuif.data_width_bytes == 64 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 512}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:6]*512)+:512] };
-            {%- endif %}
-        end
-        {%- endif %}
-        {%- if cpuif.data_width_bytes >= 128 %}
-        3'b111: begin
-            {%- if cpuif.data_width_bytes == 128 %}
-            read_data_extracted = cpuif_rd_data;
-            {%- else %}
-            read_data_extracted = { {{cpuif.data_width - 1024}}'d0, cpuif_rd_data[(txn_offset[{{clog2(cpuif.data_width_bytes)-1}}:7]*1024)+:1024] };
-            {%- endif %}
-        end
-        {%- endif %}
-        default: begin
-            read_data_extracted = cpuif_rd_data;
-        end
-    endcase
-end
 
 assign {{cpuif.signal("hready")}} = hready_int;
-assign {{cpuif.signal("hrdata")}} = read_data_extracted;
-assign {{cpuif.signal("hresp")}} = (cpuif_rd_err | cpuif_wr_err) ? HRESP_ERROR : HRESP_OKAY;
+// Read data stays on its natural byte lanes, as HWDATA does for writes
+assign {{cpuif.signal("hrdata")}} = cpuif_rd_data;
+assign {{cpuif.signal("hresp")}} = (err_first || err_second) ? HRESP_ERROR : HRESP_OKAY;

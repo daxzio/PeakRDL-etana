@@ -54,7 +54,7 @@ jobs:
             test_ahb5
           )
           if [ "$cpuif" != "ahb-flat" ]; then
-            skip+=(test_ahb_pipeline)
+            skip+=(test_ahb_pipeline test_ahb_stress test_ahblite_stress test_ahb5_stress)
           fi
           pass=0
           fail=0

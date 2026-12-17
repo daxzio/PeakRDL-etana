@@ -1,0 +1,25 @@
+// Register map for the AHB stress tests. Each kind of slave behaviour the AHB
+// interface has to pipeline around: retimed internal reads (--rt-read-response),
+// a read side effect (rclr), a read-only register and an unmapped hole for
+// ERROR responses (--err-if-bad-rw / --err-if-bad-addr), and an external memory
+// whose acks arrive after a random number of cycles.
+addrmap top {
+    default regwidth = 32;
+    default accesswidth = 32;
+
+    reg rw_t { field { sw = rw; hw = na; } f[31:0] = 0; };
+
+    rw_t regs[8] @0x00;
+
+    reg { field { sw = rw; hw = na; rclr; } f[31:0] = 0; } rc @0x20;
+
+    reg { field { sw = r; hw = na; } f[31:0] = 0x600DCAFE; } ro @0x24;
+
+    external mem {
+        memwidth = 32;
+        mementries = 16;
+    } m @0x40;
+
+    // 0x80 - 0xFC is unmapped
+    rw_t last @0x100;
+};
