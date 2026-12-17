@@ -94,7 +94,7 @@ This step is **manual and separate** from the test execution. After generation, 
 
 ## Notes
 
-- **cocotb 2.0 Import**: The script uses `cocotb_tools.runner` for cocotb 2.0.x, with automatic fallback to `cocotb.runner` for newer versions
+- **cocotb version**: The tests target the latest cocotb release (2.0.1 or later). The script imports `cocotb_tools.runner`
 - **Language-agnostic API**: Uses the `sources` parameter instead of deprecated `verilog_sources`
 - **Timescale Required**: The Python runner explicitly sets `timescale=("1ns", "1ps")` which is required for proper simulation timing. Without this, you'll get clock period errors because the simulator defaults to 1 second precision.
 

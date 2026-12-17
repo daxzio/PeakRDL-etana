@@ -4,13 +4,10 @@ from cocotb.triggers import RisingEdge
 
 
 class Clk:
-    def __init__(self, dut, period=10, unit="ns", units="ns", clkname="clk"):
+    def __init__(self, dut, period=10, unit="ns", clkname="clk"):
         self.clk = getattr(dut, clkname)
         self.period = period
-        try:
-            start_soon(Clock(self.clk, self.period, unit=unit).start())
-        except TypeError:
-            start_soon(Clock(self.clk, self.period, units=units).start())
+        start_soon(Clock(self.clk, self.period, unit=unit).start())
 
     async def wait_clkn(self, length=1):
         for i in range(int(length)):

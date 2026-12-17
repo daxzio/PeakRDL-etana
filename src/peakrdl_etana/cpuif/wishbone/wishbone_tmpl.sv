@@ -62,11 +62,16 @@ assign {{cpuif.signal("err")}} = is_active & (cpuif_rd_err | cpuif_wr_err);
 
 {%- else -%}
 
-// Request
+// Request. STB is only a request inside a cycle (CYC high), and the address
+// is word aligned: SEL selects the byte lanes.
 always_comb begin
-    cpuif_req = {{cpuif.signal("stb")}};
+    cpuif_req = {{cpuif.signal("cyc")}} & {{cpuif.signal("stb")}};
     cpuif_req_is_wr = {{cpuif.signal("we")}};
-    cpuif_addr = {{cpuif.signal("adr")}};
+    {%- if cpuif.data_width_bytes == 1 %}
+    cpuif_addr = {{cpuif.signal("adr")}}[{{cpuif.addr_width-1}}:0];
+    {%- else %}
+    cpuif_addr = { {{cpuif.signal("adr")}}[{{cpuif.addr_width-1}}:{{clog2(cpuif.data_width_bytes)}}], {{clog2(cpuif.data_width_bytes)}}'b0};
+    {%- endif %}
     cpuif_wr_data = {{cpuif.signal("odat")}};
     for(int i=0; i<{{cpuif.data_width_bytes}}; i++) begin
         cpuif_wr_biten[i*8 +: 8] = {8{ {{-cpuif.signal("sel")}}[i]}};
@@ -76,9 +81,9 @@ end
 
 // Response
 always_comb begin
-    {{cpuif.signal("ack")}} = cpuif_rd_ack | cpuif_wr_ack;
+    {{cpuif.signal("ack")}} = {{cpuif.signal("cyc")}} & (cpuif_rd_ack | cpuif_wr_ack);
     {{cpuif.signal("idat")}} = cpuif_rd_data;
-    {{cpuif.signal("err")}} = cpuif_rd_err | cpuif_wr_err;
+    {{cpuif.signal("err")}} = {{cpuif.signal("cyc")}} & (cpuif_rd_err | cpuif_wr_err);
 end
 
 {%- endif %}

@@ -12,12 +12,7 @@ from cdc_tb import CdcTB, DstAccCount, core_sig, rtl_text
 
 
 def _ns() -> float:
-    # cocotb 2 names the argument unit; 1.9 names it units. CI still passes
-    # COCOTB_REV=1.9.2.
-    try:
-        return float(get_sim_time(unit="ns"))
-    except TypeError:
-        return float(get_sim_time(units="ns"))
+    return float(get_sim_time(unit="ns"))
 
 
 # Time from the regblock seeing cpuif_req to cpuif_rd_ack. Bus masters add their

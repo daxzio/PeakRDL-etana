@@ -1,14 +1,8 @@
 SIM?=icarus
 TOPLEVEL_LANG?=verilog
-COCOTB_REV?=2.0.0
 
 TOPLEVEL?=regblock
-# Set MODULE for cocotb 1.x (which uses MODULE for test discovery).
-# Set COCOTB_TEST_MODULES for cocotb 2.x when configured.
-MODULE?=test_dut
-ifeq ($(COCOTB_REV),2.0.0)
-	COCOTB_TEST_MODULES?=test_dut
-endif
+COCOTB_TEST_MODULES?=test_dut
 
 PEAKRDL_ARGS+=
 # Supported CPUIFs: apb4-flat, apb3-flat, ahblite-flat, ahb-flat, axi4-lite-flat,

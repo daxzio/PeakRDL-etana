@@ -40,4 +40,4 @@ jobs:
           unset PYTHONHOME
           xezim -V
           cd tests
-          ./test_all.sh STRUCT=1 SIM=xezim COCOTB_REV=2.0.0 GIT_CHECK=0 CPUIF=${{ matrix.cpuif }}
+          ./test_all.sh STRUCT=1 SIM=xezim GIT_CHECK=0 CPUIF=${{ matrix.cpuif }}

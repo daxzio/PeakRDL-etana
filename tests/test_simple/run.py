@@ -29,18 +29,13 @@ import sys
 from pathlib import Path
 
 try:
-    # cocotb 2.0+ uses cocotb_tools.runner
     from cocotb_tools.runner import get_runner
 except ImportError:
-    try:
-        # Fallback for newer versions that may use cocotb.runner
-        from cocotb.runner import get_runner
-    except ImportError:
-        print("Error: cocotb not found!")
-        print("Please install cocotb or activate the virtual environment:")
-        print("  source ../../venv.2.0.0/bin/activate")
-        print("  pip install cocotb")
-        sys.exit(1)
+    print("Error: cocotb 2.x not found!")
+    print("Please install cocotb or activate the virtual environment:")
+    print("  source ../../venv-2.0.1/bin/activate")
+    print("  pip install -r ../../requirements.txt")
+    sys.exit(1)
 
 
 class cocotbSetup:

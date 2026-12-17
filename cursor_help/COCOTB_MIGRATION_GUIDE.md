@@ -26,7 +26,7 @@ tests/test_<name>/
     interfaces         # symlink to ../interfaces
 ```
 
-`tests/tb_base.py` builds the clock, reset, and CPU master, and copies every `hwif_*` port onto the testbench object. `tests/tests.mak` is the build. Defaults: `SIM=icarus`, `CPUIF=apb4-flat`, `REGBLOCK=0`, `COCOTB_REV=2.0.0`.
+`tests/tb_base.py` builds the clock, reset, and CPU master, and copies every `hwif_*` port onto the testbench object. `tests/tests.mak` is the build. Defaults: `SIM=icarus`, `CPUIF=apb4-flat`, `REGBLOCK=0`.
 
 There is no `tests-regblock/` tree in this repo. Do not look for one. The local regblock checkout's `origin` is often the daxzio fork, and that working tree can be dirty. Read tests from SystemRDL `main`, as `UPSTREAM_SYNC_STATUS.md` describes.
 
