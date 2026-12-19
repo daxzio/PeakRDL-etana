@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **AHB / AHB-Lite bus HREADY input (#48)**: ``ahb-flat`` and ``ahblite-flat`` have
+  a new input port, ``s_ahb_hready_in`` (``HREADY_IN`` on ``ahb_intf``), the bus
+  HREADY from the interconnect. An address phase is taken only when it is high, so
+  the register block can share a bus with other slaves: before, it took an address
+  phase held behind another slave's wait states early, and could decode it twice.
+  ``s_ahb_hready`` is still the slave's HREADYOUT output. **Existing instantiations
+  must connect the new port**; tie it high if the register block is the only slave.
 - **Tests track the latest cocotb**: `requirements.txt` now asks for
   `cocotb>=2.0.1`, and the `COCOTB_REV` switch is gone from `tests.mak`,
   `test_all.sh` and CI. The cocotb 1.x compatibility shims (`units=`,

@@ -20,6 +20,8 @@ logic [2:0] size_captured;
 // An address phase may only be accepted while the bus is ready. During a data
 // phase the master already drives the *next* transfer's address, but it is only
 // handed over on the edge that acks the current one, so bus_ready gates it.
+// The bus HREADY input gates it too: with other slaves on the bus, HREADY low
+// means another slave's data phase is stalled and the address phase is held.
 // An ERROR completion takes two cycles (HREADY low, then high), and no address
 // phase is accepted in the first.
 logic bus_ready;
@@ -32,6 +34,7 @@ assign err_first   = is_active & (cpuif_rd_ack | cpuif_wr_ack) & (cpuif_rd_err |
 assign bus_ready   = (~is_active) | ((cpuif_rd_ack | cpuif_wr_ack) & ~err_first);
 assign req_stalled = cpuif_req_is_wr ? cpuif_req_stall_wr : cpuif_req_stall_rd;
 assign accept_addr = bus_ready
+                  && {{cpuif.signal("hready_in")}}
                   && {{cpuif.signal("hsel")}}
                   && ({{cpuif.signal("htrans")}} == HTRANS_NONSEQ || {{cpuif.signal("htrans")}} == HTRANS_SEQ);
 

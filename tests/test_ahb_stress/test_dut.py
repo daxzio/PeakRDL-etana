@@ -2,7 +2,8 @@
 
 Transfers are driven at pin level by AhbPinMaster: overlapping address and
 data phases, random IDLE gaps, sub-word sizes, ERROR responses with the next
-transfer already on the bus, and (AHB5) exclusive accesses from two masters.
+transfer already on the bus, transfers to a second slave that hold the bus
+HREADY low, and (AHB5) exclusive accesses from two masters.
 Every completed transfer is checked against a register model, and the number
 of requests the core decodes must equal the number of transfers.
 """
@@ -166,6 +167,8 @@ class Bench:
 
     async def run(self, txns):
         def on_complete(txn):
+            if txn.other:
+                return
             # Failed exclusive stores never reach the core
             if self.model.check(txn):
                 self.master.expected_reqs += 1
@@ -181,6 +184,11 @@ def W(addr, data, size=4, gap=0, **kw):
 
 def R(addr, size=4, gap=0, **kw):
     return AhbTxn(addr, False, 0, size, gap, **kw)
+
+
+def O(wait, write=False, gap=0):
+    """A transfer to another slave on the bus, which adds ``wait`` wait states."""
+    return AhbTxn(LAST, write, 0, 4, gap, other=True, other_wait=wait)
 
 
 @test()
@@ -232,8 +240,23 @@ async def test_back_to_back_with_stalls(dut):
     await tb.run([R(M_BASE + 8), R(R_BASE + 4), R(M_BASE), R(LAST)])
 
 
+@test()
+async def test_other_slave_holds_hready(dut):
+    """#48: an address phase held while another slave stalls HREADY is taken once, when HREADY is high."""
+    tb = Bench(dut)
+    await tb.start()
+    # Read-clear and external reads have side effects if decoded early or twice
+    await tb.run([W(RC, 0x77), O(3), R(RC), R(RC)])
+    await tb.run([W(M_BASE, 0x5A), O(2, write=True), W(M_BASE, 0x6B), R(M_BASE)])
+    await tb.run([W(RC, 0x99), O(4), R(RC), O(1), R(RC), O(0), R(M_BASE)])
+    # An ERROR from the regblock right after the other slave's wait states
+    await tb.run([O(2), R(HOLE), R(R_BASE), O(3, write=True), W(RO, 1), R(RO)])
+
+
 def _random_txn(rng: random.Random) -> AhbTxn:
     gap = rng.choice([0, 0, 0, 0, 1, 2, 3])
+    if rng.random() < 0.1:
+        return O(rng.choice([0, 1, 2, 4]), rng.random() < 0.5, gap)
     pick = rng.random()
     if pick < 0.35:
         base = R_BASE + 4 * rng.randrange(R_COUNT)
