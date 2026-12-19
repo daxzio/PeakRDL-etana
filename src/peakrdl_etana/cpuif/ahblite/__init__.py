@@ -30,6 +30,7 @@ class AHBLite_Cpuif_flattened(AHBLite_Cpuif):
             "input wire [2:0] " + self.signal("hsize"),
             f"input wire [{self.addr_width-1}:0] " + self.signal("haddr"),
             f"input wire [{self.data_width-1}:0] " + self.signal("hwdata"),
+            "input wire " + self.signal("hready_in"),
             "output logic " + self.signal("hready"),
             f"output logic [{self.data_width-1}:0] " + self.signal("hrdata"),
             "output logic " + self.signal("hresp"),

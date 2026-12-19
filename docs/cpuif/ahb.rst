@@ -13,8 +13,10 @@ ports):
 * Class: :class:`peakrdl_etana.cpuif.ahb.AHB_Cpuif_flattened`
 
 .. note::
-    PeakRDL-etana uses flattened signals exclusively. There are no SystemVerilog
-    struct-based interface options.
+    The register block core always has flattened signals. With ``--struct-wrapper``,
+    the struct top level takes an ``ahb_intf.slave s_ahb`` port instead, defined in
+    ``hdl-src/ahblite_intf.sv`` (``HREADY_IN`` is the bus HREADY input, ``HREADY`` the
+    HREADYOUT output).
 
 .. warning::
     Like other CPU interfaces in this exporter, the AHB ``HADDR`` input is interpreted
@@ -33,9 +35,12 @@ Request signals (inputs):
     * ``s_ahb_hsize[2:0]`` - Transfer size
     * ``s_ahb_haddr`` - Byte address
     * ``s_ahb_hwdata`` - Write data bus
+    * ``s_ahb_hready_in`` - Bus HREADY from the interconnect (the HREADY multiplexed
+      from every slave's HREADYOUT). Tie high if the register block is the only slave.
 
 Response signals (outputs):
-    * ``s_ahb_hready`` - Transfer complete; when low, the transfer is extended (stalled)
+    * ``s_ahb_hready`` - This slave's HREADYOUT: transfer complete; when low, the
+      transfer is extended (stalled)
     * ``s_ahb_hrdata`` - Read data bus
     * ``s_ahb_hresp`` - Transfer response (0 = OKAY, 1 = ERROR)
 
@@ -61,6 +66,14 @@ cycle (e.g., waiting for external register/memory acknowledgements, or for write
 When ``HREADY`` is low, the master must hold address and control signals stable. For
 shared bus systems, proper stall handling is essential. See the standalone AHB
 interface specification document for detailed requirements.
+
+``ahb-flat`` and ``ahblite-flat`` take an address phase only on a cycle where the bus
+HREADY input ``s_ahb_hready_in`` is high. On a bus with several slaves, another
+slave's wait states hold HREADY low while the master holds the next address phase,
+which may already select the register block. Connect ``s_ahb_hready_in`` to the
+interconnect's HREADY. With a single slave, tie it high (or connect it to
+``s_ahb_hready``). ``ahb5-flat`` uses ``s_ahb_hready`` (input) and ``s_ahb_hready_resp``
+(output) for the same pair.
 
 Error Response Support
 ---------------------
@@ -112,7 +125,8 @@ and AMBA-placed sub-word writes (byte/halfword ``HSIZE`` with data on the active
 ``test_ahb_stress``, ``test_ahblite_stress`` and ``test_ahb5_stress`` drive the
 three AHB interfaces at pin level with pipelined address and data phases, random
 IDLE gaps, sub-word sizes, wait states from retimed reads and a slow external
-memory, and ERROR responses with the next transfer already on the bus. Each read
+memory, ERROR responses with the next transfer already on the bus, and transfers
+to a second slave whose wait states hold the bus HREADY low. Each read
 is checked against a register model, a protocol checker runs on every cycle, and
 the number of requests the core decodes must equal the number of transfers.
 

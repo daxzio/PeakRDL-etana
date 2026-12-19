@@ -12,7 +12,13 @@ transfer by itself after an ERROR. This master controls every cycle instead:
   from their byte lanes;
 * in the first cycle of a two-cycle ERROR the pipelined transfer is
   withdrawn (HTRANS to IDLE) and issued again later;
-* AHB5 HEXCL / HMASTER, with HREADY (input) driven from HREADYOUT.
+* AHB5 HEXCL / HMASTER;
+* a second slave on the bus: a transfer marked ``other`` has HSEL low, and
+  that slave adds ``other_wait`` wait states. The bus HREADY input
+  (``hready_in``, or ``hready`` on AHB5) is then driven low by the master,
+  while the regblock's own HREADYOUT is ignored, so a regblock address phase
+  held behind it must not be taken until HREADY is high. Otherwise the bus
+  HREADY input follows the regblock's HREADYOUT.
 
 A protocol checker runs on every cycle, and the number of requests the
 regblock core decodes is counted so that a transfer decoded twice is caught.
@@ -42,6 +48,9 @@ class AhbTxn:
     gap: int = 0
     excl: bool = False
     master: int = 0
+    # Addressed to another slave on the bus (HSEL low), with this many waits
+    other: bool = False
+    other_wait: int = 0
     # Filled in on completion
     resp: int | None = None
     rdata: int | None = None
@@ -51,6 +60,8 @@ class AhbTxn:
     def __str__(self) -> str:
         op = "W" if self.write else "R"
         extra = f" excl m{self.master}" if self.excl else ""
+        if self.other:
+            extra += f" other-slave wait={self.other_wait}"
         data = f" 0x{self.data:x}" if self.write else ""
         return f"{op}{self.size} 0x{self.addr:x}{data}{extra}"
 
@@ -77,9 +88,14 @@ class AhbPinMaster:
         self.sample_ps = round(period_ns * 1000) - 1
         self.data_width = len(self._sig("hwdata"))
         self.data_bytes = self.data_width // 8
-        # The slave's own ready: HREADYOUT. Plain AHB / AHB-Lite only have that.
-        self.hreadyout = self._sig("hready_resp" if ahb5 else "hready")
-        self.hready_in = self._sig("hready") if ahb5 else None
+        # The slave's own ready (HREADYOUT) and the bus HREADY it takes in
+        self.hreadyout_name = "hready_resp" if ahb5 else "hready"
+        self.hreadyout = self._sig(self.hreadyout_name)
+        in_name = "hready" if ahb5 else "hready_in"
+        self.hready_in = self._sig(in_name) if self._has(in_name) else None
+        # True while the bus HREADY is the regblock's HREADYOUT
+        self._mirror = True
+        self._other_left = 0
         # Requests the core decoded, to catch one transfer decoded twice
         self.req_signal = getattr(dut, "cpuif_req_masked", None)
         self.req_count = 0
@@ -106,19 +122,30 @@ class AhbPinMaster:
         if self.hready_in is not None:
             start_soon(self._mirror_hready())
 
+    def _copy_hreadyout(self) -> None:
+        value = self.hreadyout.value
+        self.hready_in.value = int(value) if value.is_resolvable else 1
+
     async def _mirror_hready(self) -> None:
-        """Single-slave bus: HREADY seen by the slave is its own HREADYOUT."""
+        """Bus HREADY follows HREADYOUT unless another slave owns the data phase."""
         while True:
-            value = self.hreadyout.value
-            self.hready_in.value = int(value) if value.is_resolvable else 1
+            if self._mirror:
+                self._copy_hreadyout()
             await self.hreadyout.value_change
 
     def _drive(self, addr_ph: AhbTxn | None, data_ph: AhbTxn | None) -> None:
+        other_data = data_ph is not None and data_ph.other
+        self._mirror = not other_data
+        if self.hready_in is not None:
+            if other_data:
+                self.hready_in.value = int(self._other_left == 0)
+            else:
+                self._copy_hreadyout()
         if addr_ph is None:
             self._sig("htrans").value = HTRANS_IDLE
             self._sig("hsel").value = 0
         else:
-            self._sig("hsel").value = 1
+            self._sig("hsel").value = int(not addr_ph.other)
             self._sig("htrans").value = HTRANS_NONSEQ
             self._sig("haddr").value = addr_ph.addr
             self._sig("hwrite").value = int(addr_ph.write)
@@ -160,8 +187,15 @@ class AhbPinMaster:
             await Timer(self.sample_ps, "ps")
             # Just before the next rising edge: sample the slave
             self.cycle += 1
-            hready = self._read_int("hready_resp" if self.ahb5 else "hready")
-            hresp = self._read_int("hresp")
+            if data_ph is not None and data_ph.other:
+                # The other slave drives the bus; the regblock's outputs are ignored
+                hready = int(self._other_left == 0)
+                hresp = HRESP_OKAY
+                if not hready:
+                    self._other_left -= 1
+            else:
+                hready = self._read_int(self.hreadyout_name)
+                hresp = self._read_int("hresp")
             if hready is None or hresp is None:
                 self._fail(f"HREADY={hready} HRESP={hresp} not resolvable", data_ph)
             if self.req_signal is not None and self.req_signal.value.is_resolvable:
@@ -192,6 +226,8 @@ class AhbPinMaster:
                         on_complete(data_ph)
                 data_ph = addr_ph
                 addr_ph = None
+                if data_ph is not None and data_ph.other:
+                    self._other_left = data_ph.other_wait
             else:
                 wait_cycles += 1
                 if wait_cycles > self.timeout_cycles:
@@ -218,6 +254,8 @@ class AhbPinMaster:
 
     def _complete(self, txn: AhbTxn, hresp: int) -> None:
         txn.resp = hresp
+        if txn.other:
+            return
         if self._has("hexokay"):
             txn.exokay = self._read_int("hexokay")
         if not txn.write:

@@ -202,7 +202,10 @@ always @(*) begin
     {%- endif %}
 
     launch = 1'b0;
-    accept_new = {{cpuif.signal("hsel")}} && ({{cpuif.signal("htrans")}} == HTRANS_NONSEQ || {{cpuif.signal("htrans")}} == HTRANS_SEQ) && hready_int;
+    // An address phase is taken only while the bus HREADY is high. With other
+    // slaves on the bus, HREADY low means another slave's data phase is
+    // stalled and the master is holding this address phase.
+    accept_new = {{cpuif.signal("hsel")}} && ({{cpuif.signal("htrans")}} == HTRANS_NONSEQ || {{cpuif.signal("htrans")}} == HTRANS_SEQ) && {{cpuif.signal("hready_in")}} && hready_int;
 
     new_addr = '0;
     {%- if cpuif.data_width_bytes > 1 %}
