@@ -1,2 +1,2 @@
-recursive-include src/peakrdl_regblock *.sv
+recursive-include src/peakrdl_etana *.sv
 prune tests
